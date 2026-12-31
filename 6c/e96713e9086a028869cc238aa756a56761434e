@@ -1,0 +1,124 @@
+features/create-note/contracts.go
+  h_c82b19fdcb9818 1-38
+deploy/observability/prometheus.yml
+  h_c82b19fdcb9818 1-8
+notes_test.go
+  h_c82b19fdcb9818 1-157
+features/get-note/contracts.go
+  h_c82b19fdcb9818 1-38
+cmd/migrate/main.go
+  h_c82b19fdcb9818 1-142
+go.sum
+  h_c82b19fdcb9818 1-577
+lint.sh
+  h_c82b19fdcb9818 1-21
+service/doc.go
+  h_c82b19fdcb9818 1-2
+features/list-notes/feature.json
+  h_c82b19fdcb9818 1-13
+docker-compose.yml
+  h_c82b19fdcb9818 1-61
+store/internal/sqlc/zz_queries.go
+  h_c82b19fdcb9818 1-32
+store/tables/doc.go
+  h_c82b19fdcb9818 1-2
+LICENSE
+  h_c82b19fdcb9818 1-202
+.golangci.yml
+  h_c82b19fdcb9818 1-33
+service/zz_generated.go
+  h_c82b19fdcb9818 1-36
+.github/workflows/ci.yml
+  h_c82b19fdcb9818 1-52
+README.md
+  h_c82b19fdcb9818 1-72
+AGENTS.md
+  h_c82b19fdcb9818 1-62
+generate.go
+  h_c82b19fdcb9818 1-7
+store/shared.json
+  h_c82b19fdcb9818 1
+store/internal/sqlc/zz_models.go
+  h_c82b19fdcb9818 1-219
+.github/workflows/pages.yml
+  h_c82b19fdcb9818 1-54
+go.mod
+  h_c82b19fdcb9818 1-180
+store/tables/zz_catalog.json
+  h_c82b19fdcb9818 1-69300
+features/get-note/zz_generated.go
+  h_c82b19fdcb9818 1-37
+features/list-notes/zz_generated.go
+  h_c82b19fdcb9818 1-33
+features/list-notes/contracts.go
+  h_c82b19fdcb9818 1-32
+openapi.json
+  h_c82b19fdcb9818 1-517
+verify.sh
+  h_c82b19fdcb9818 1-17
+store/queries/note.sql
+  h_c82b19fdcb9818 1-5
+store/migrations/migrations.go
+  h_c82b19fdcb9818 1-7
+store/migrations/00001_notes.sql
+  h_c82b19fdcb9818 1-15
+app/doc.go
+  h_c82b19fdcb9818 1-2
+anatomy.html
+  h_c82b19fdcb9818 1-2090
+Dockerfile
+  h_c82b19fdcb9818 1-16
+client.ts
+  h_c82b19fdcb9818 1-304
+topology.mmd
+  h_c82b19fdcb9818 1
+store/tables/zz_tables.go
+  h_c82b19fdcb9818 1-87
+store/internal/sqlc/note.sql.go
+  h_c82b19fdcb9818 1-51
+cmd/host/standalone.go
+  h_c82b19fdcb9818 1-250
+.mcp.json
+  h_c82b19fdcb9818 1-8
+cmd/migrate/bootstrap_test.go
+  h_c82b19fdcb9818 1-46
+app/zz_services.go
+  h_c82b19fdcb9818 1-60
+.github/workflows/mtc-pr-gate.yml
+  h_c82b19fdcb9818 1-26
+features/get-note/feature.json
+  h_c82b19fdcb9818 1-5
+cmd/host/standalone_test.go
+  h_c82b19fdcb9818 1-92
+features/create-note/feature.json
+  h_c82b19fdcb9818 1-6
+store/tables/zz_guards.json
+  h_c82b19fdcb9818 1
+features/create-note/zz_generated.go
+  h_c82b19fdcb9818 1-32
+cmd/host/tracing.go
+  h_c82b19fdcb9818 1-49
+cmd/host/main.go
+  h_c82b19fdcb9818 1-102
+store/sqlc.yaml
+  h_c82b19fdcb9818 1-16
+specs.go
+  h_c82b19fdcb9818 1-9
+.gitignore
+  h_c82b19fdcb9818 1-3
+deploy/init-db.sql
+  h_c82b19fdcb9818 1-9
+store/internal/sqlc/doc.go
+  h_c82b19fdcb9818 1-2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "6ce96713e9086a028869cc238aa756a56761434e",
+  "prompts": {},
+  "humans": {
+    "h_c82b19fdcb9818": {
+      "author": "Fernando Camargo <camargodelbuono@gmail.com>"
+    }
+  }
+}
