@@ -1,0 +1,61 @@
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: notes
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d notes"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  migrate:
+    build: .
+    entrypoint: ["/app/migrate"]
+    environment:
+      SC_MIGRATE_DATABASE_URL: postgres://postgres:postgres@db:5432/notes?sslmode=disable
+      SC_APP_PASSWORD: app_dev_password
+      MTC_STARTER_STANDALONE: "true"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  host:
+    build: .
+    environment:
+      SC_DATABASE_URL: postgres://service_contracts_app:app_dev_password@db:5432/notes?sslmode=disable
+      MTC_STARTER_STANDALONE: "true"
+      SC_HOST_NAME: mtc-starter
+      SC_LISTEN_ADDR: :8080
+      SC_OPS_ADDR: :9090
+      SC_REGION: local
+      SC_ENVIRONMENT: local
+    ports:
+      - "8080:8080"
+      - "9090:9090"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    profiles: ["obs"]
+    volumes:
+      - ./deploy/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "127.0.0.1:9091:9090"
+    depends_on:
+      - host
+
+  grafana:
+    image: grafana/grafana-oss:11.5.2
+    profiles: ["obs"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - prometheus

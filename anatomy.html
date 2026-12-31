@@ -1,0 +1,2090 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script>
+try {
+  const s = localStorage.getItem('mtc-anatomy-scheme');
+  if (s === 'light' || s === 'dark') document.querySelector('meta[name="color-scheme"]').content = s;
+} catch {}
+</script>
+<title>mtc anatomy — interactive system x-ray</title>
+<style>
+:root {
+  color-scheme: light dark;
+  &:has(> head > meta[name="color-scheme"][content="dark"]) { color-scheme: dark; }
+  &:has(> head > meta[name="color-scheme"][content="light"]) { color-scheme: light; }
+
+  --paper: light-dark(#f5f3ed, #0f1318);
+  --raised: light-dark(#fbfaf6, #151b22);
+  --surface: light-dark(#ebe8df, #1b232c);
+  --rule: light-dark(rgba(18, 24, 32, 0.13), rgba(226, 234, 242, 0.12));
+  --rule-strong: light-dark(rgba(18, 24, 32, 0.30), rgba(226, 234, 242, 0.28));
+  --ink: light-dark(#141920, #e6edf4);
+  --muted: light-dark(#525e6d, #8d9bab);
+  --read: light-dark(#1a4ed8, #63a4ff);
+  --read-bg: light-dark(rgba(26, 78, 216, 0.10), rgba(99, 164, 255, 0.14));
+  --write: light-dark(#b91c1c, #f87171);
+  --write-bg: light-dark(rgba(185, 28, 28, 0.10), rgba(248, 113, 113, 0.15));
+  --guard: light-dark(#b45309, #fbbf24);
+  --guard-bg: light-dark(rgba(180, 83, 9, 0.12), rgba(251, 191, 36, 0.15));
+  --async: light-dark(#0f766e, #2dd4bf);
+  --async-bg: light-dark(rgba(15, 118, 110, 0.11), rgba(45, 212, 191, 0.14));
+  --ext: light-dark(#6d28d9, #c084fc);
+  --ext-bg: light-dark(rgba(109, 40, 217, 0.10), rgba(192, 132, 252, 0.14));
+  --ok: light-dark(#15803d, #4ade80);
+  --ok-bg: light-dark(rgba(21, 128, 61, 0.11), rgba(74, 222, 128, 0.14));
+  --code-bg: #0c1218;
+  --code-ink: #dce7ee;
+  --code-muted: #7f98a8;
+
+  --body: ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Menlo, Monaco, Consolas, monospace;
+  --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-exit: cubic-bezier(0.64, 0, 0.78, 0);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); color: var(--ink); font: 13.5px/1.5 var(--body); font-variant-numeric: tabular-nums; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--guard); outline-offset: 1px; }
+code, pre, .mono { font-family: var(--mono); }
+
+/* App Shell */
+.app { display: grid; grid-template-rows: 46px 1fr; height: 100vh; width: 100vw; }
+
+.topbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 0 12px; background: var(--raised); border-bottom: 1px solid var(--rule-strong);
+  user-select: none; overflow-x: auto;
+}
+.stamp { display: flex; align-items: center; gap: 8px; white-space: nowrap; min-width: 0; }
+.stamp-mark { width: 9px; height: 9px; background: var(--async); flex: none; }
+.stamp-name { font: 700 12.5px var(--mono); letter-spacing: -0.02em; }
+.stamp-counts { font: 500 10px var(--mono); color: var(--muted); border-left: 1px solid var(--rule); padding-left: 8px; }
+
+.lenses { display: flex; align-items: stretch; height: 46px; }
+.lens-btn {
+  position: relative; border: 0; background: transparent; padding: 0 10px;
+  font: 600 11px var(--mono); color: var(--muted); cursor: pointer; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 5px;
+}
+.lens-btn:hover { color: var(--ink); background: var(--surface); }
+.lens-btn[aria-selected="true"] { color: var(--ink); }
+.lens-btn[aria-selected="true"]::after {
+  content: ""; position: absolute; inset: auto 0 0 0; border-bottom: 2.5px solid var(--async);
+}
+.kbd {
+  font: 600 9.5px var(--mono); padding: 1px 4px; border: 1px solid var(--rule-strong);
+  background: var(--paper); color: var(--muted);
+}
+
+.top-right { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.btn {
+  border: 1px solid var(--rule-strong); background: var(--paper); padding: 5px 10px;
+  font: 600 11px var(--mono); cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+  transition: border-color 35ms linear;
+}
+.btn:hover { border-color: var(--ink); }
+.btn.active { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.btn-subtle { border-color: var(--rule); color: var(--muted); }
+.btn-subtle:hover { color: var(--ink); }
+
+.stage { position: relative; min-height: 0; overflow: hidden; }
+.view { position: absolute; inset: 0; display: none; min-height: 0; overflow: hidden; }
+.view.active { display: flex; flex-direction: column; animation: viewIn 210ms var(--ease-enter); }
+@keyframes viewIn { from { opacity: 0.01; } to { opacity: 1; } }
+
+/* Pills & Badges */
+.pill {
+  display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px;
+  font: 600 10px var(--mono); border: 1px solid var(--rule); background: var(--surface);
+  white-space: nowrap; text-transform: uppercase; letter-spacing: 0.03em;
+}
+.pill.read { color: var(--read); border-color: var(--read); background: var(--read-bg); }
+.pill.write { color: var(--write); border-color: var(--write); background: var(--write-bg); }
+.pill.guard { color: var(--guard); border-color: var(--guard); background: var(--guard-bg); }
+.pill.async { color: var(--async); border-color: var(--async); background: var(--async-bg); }
+.pill.ext { color: var(--ext); border-color: var(--ext); background: var(--ext-bg); }
+.pill.ok { color: var(--ok); border-color: var(--ok); background: var(--ok-bg); }
+
+/* Sub-toolbar inside lenses */
+.subbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 7px 14px; background: var(--raised); border-bottom: 1px solid var(--rule);
+  flex: none; flex-wrap: wrap;
+}
+.subbar-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.crumbs { display: flex; align-items: center; gap: 5px; font: 500 11.5px var(--mono); color: var(--muted); }
+.crumbs button { border: 0; background: none; padding: 2px 5px; cursor: pointer; color: var(--muted); }
+.crumbs button:hover { color: var(--ink); background: var(--surface); }
+.crumbs button:last-child { color: var(--ink); font-weight: 700; }
+
+/* LENS 1: Constellation (WebGL2) / Domain Plates / 5-Col Blast-Radius */
+.l1-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 0px; position: relative; }
+.l1-body.with-inspector { grid-template-columns: 1fr 370px; }
+.l1-canvas-wrap { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--paper); }
+
+/* System Atlas (Domain Plates + Coupling Matrix) */
+.atlas-grid {
+  position: absolute; inset: 0; overflow-y: auto; padding: 18px;
+  display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(300px, 1fr); gap: 18px; align-items: start;
+}
+.plates-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(265px, 1fr)); gap: 12px; }
+.plate {
+  border: 1px solid var(--rule-strong); background: var(--raised); display: flex; flex-direction: column;
+}
+.plate-head {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 8px 11px; border-bottom: 1px solid var(--rule); background: var(--surface);
+}
+.plate-head strong { font: 700 12px var(--mono); }
+.plate-meta { font: 500 10px var(--mono); color: var(--muted); }
+.plate-body { padding: 10px 11px; display: flex; flex-wrap: wrap; gap: 5px; }
+.entity-chip {
+  border: 1px solid var(--rule); background: var(--paper); padding: 3px 7px;
+  font: 500 11px var(--mono); cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+  transition: border-color 35ms linear;
+}
+.entity-chip:hover { border-color: var(--ink); }
+.entity-chip .dot { width: 6px; height: 6px; flex: none; }
+.dot-t { background: var(--read); }
+.dot-f { background: var(--ink); border-radius: 50%; }
+.dot-g { background: var(--guard); transform: rotate(45deg); }
+.dot-k { background: var(--async); transform: rotate(45deg); }
+.dot-s { background: var(--ext); }
+
+.side-stack { display: flex; flex-direction: column; gap: 14px; }
+.panel-box { border: 1px solid var(--rule-strong); background: var(--raised); }
+.panel-head {
+  padding: 8px 11px; border-bottom: 1px solid var(--rule); background: var(--surface);
+  font: 700 10.5px var(--mono); text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted);
+  display: flex; justify-content: space-between; align-items: center;
+}
+.hotspot-row {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 8px 11px; border-bottom: 1px solid var(--rule); cursor: pointer; font-size: 12px;
+}
+.hotspot-row:last-child { border-bottom: 0; }
+.hotspot-row:hover { background: var(--surface); }
+
+/* WebGL2 Constellation Canvas */
+.gl-stage { position: absolute; inset: 0; display: none; cursor: grab; }
+.gl-stage.active { display: block; }
+.gl-stage.dragging { cursor: grabbing; }
+.gl-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.gl-hud { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.gl-stage.is-moving .gl-hud .hud-minor { opacity: 0; }
+.hud-lbl {
+  position: absolute; transform: translate(-50%, -145%); padding: 1px 5px;
+  background: var(--raised); border: 1px solid var(--rule-strong);
+  font: 600 10px var(--mono); color: var(--ink); white-space: nowrap;
+  transition: opacity 60ms linear;
+}
+.hud-lbl.hud-domain {
+  background: var(--surface); color: var(--muted); border-color: var(--rule);
+  font-size: 9.5px; letter-spacing: 0.08em; text-transform: uppercase; transform: translate(-50%, -50%);
+}
+.gl-status {
+  position: absolute; left: 12px; bottom: 10px; padding: 4px 9px;
+  background: var(--raised); border: 1px solid var(--rule-strong);
+  font: 500 10.5px var(--mono); color: var(--muted); pointer-events: none;
+}
+.gl-legend {
+  position: absolute; right: 12px; bottom: 10px; padding: 5px 10px;
+  background: var(--raised); border: 1px solid var(--rule-strong);
+  font: 500 10px var(--mono); color: var(--muted); display: flex; gap: 10px; align-items: center;
+}
+
+/* 5-Column Deterministic Blast-Radius SVG Canvas */
+.dag-stage { position: absolute; inset: 0; display: none; cursor: grab; }
+.dag-stage.active { display: block; }
+.dag-stage.dragging { cursor: grabbing; }
+.dag-stage svg { width: 100%; height: 100%; display: block; }
+.dag-stage.is-moving .edge-lbl { opacity: 0; }
+.dag-node { cursor: pointer; }
+.dag-node rect.box { fill: var(--raised); stroke: var(--rule-strong); stroke-width: 1.1; transition: stroke 35ms linear; }
+.dag-node:hover rect.box { stroke: var(--ink); stroke-width: 1.6; }
+.dag-node.focal rect.box { stroke: var(--async); stroke-width: 2; }
+.dag-node.selected rect.box { stroke: var(--guard); stroke-width: 2; }
+.dag-edge { fill: none; transition: opacity 150ms var(--ease-enter); }
+.dag-edge.dim { opacity: 0.16; }
+
+.src-link { color: var(--read); text-decoration: none; border-bottom: 1px dotted var(--read); }
+
+/* Right Inspector Drawer */
+.inspector {
+  border-left: 1px solid var(--rule-strong); background: var(--raised);
+  overflow-y: auto; display: none; flex-direction: column;
+}
+.l1-body.with-inspector .inspector { display: flex; }
+.insp-sec { padding: 12px 14px; border-bottom: 1px solid var(--rule); }
+.insp-sec h3 { margin: 0 0 6px; font: 700 14px var(--mono); word-break: break-word; }
+.insp-sec h4 { margin: 0 0 8px; font: 700 10px var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.insp-kv { display: grid; grid-template-columns: 96px 1fr; gap: 4px 8px; font-size: 12px; }
+.insp-kv dt { font: 600 10.5px var(--mono); color: var(--muted); }
+.insp-kv dd { margin: 0; font-family: var(--mono); word-break: break-word; }
+.insp-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.insp-list li {
+  display: flex; justify-content: space-between; align-items: center; gap: 6px;
+  padding: 5px 7px; border: 1px solid var(--rule); background: var(--paper);
+  font: 500 11px var(--mono); cursor: pointer;
+}
+.insp-list li:hover { border-color: var(--ink); }
+
+/* LENS 2: Schema & RLS Atlas (3-pane) */
+.split-3 { flex: 1; min-height: 0; display: grid; grid-template-columns: 265px minmax(0, 1fr) 340px; }
+.pane { min-height: 0; overflow-y: auto; border-right: 1px solid var(--rule); }
+.pane:last-child { border-right: 0; }
+.pane-search {
+  position: sticky; top: 0; z-index: 5; background: var(--raised);
+  padding: 10px; border-bottom: 1px solid var(--rule);
+}
+.input {
+  width: 100%; border: 1px solid var(--rule-strong); background: var(--paper);
+  padding: 6px 9px; font: 500 12px var(--mono);
+}
+.list-item {
+  width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--rule);
+  background: transparent; padding: 8px 11px; cursor: pointer;
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+}
+.list-item:hover { background: var(--surface); }
+.list-item.active { background: var(--async-bg); border-left: 3px solid var(--async); }
+
+.schema-main { padding: 18px 20px; background: var(--paper); }
+.data-tbl { width: 100%; border-collapse: collapse; font-size: 12px; background: var(--raised); border: 1px solid var(--rule-strong); }
+.data-tbl th, .data-tbl td { padding: 7px 10px; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
+.data-tbl th { background: var(--surface); font: 700 10px var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.data-tbl tr:last-child td { border-bottom: 0; }
+.fk-strip { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+
+/* LENS 3: Contention Heatmap & Findings */
+.l3-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(330px, 0.9fr); }
+.heat-cell { text-align: center !important; font-family: var(--mono); font-weight: 700; cursor: pointer; }
+.heat-0 { color: var(--rule-strong); font-weight: 400; }
+.heat-1 { background: var(--guard-bg); color: var(--guard); }
+.heat-2 { background: var(--write-bg); color: var(--write); }
+.finding-card { padding: 11px 13px; border-bottom: 1px solid var(--rule); background: var(--raised); }
+.finding-card:hover { background: var(--surface); }
+.sev-CRITICAL { color: var(--write); border-color: var(--write); background: var(--write-bg); }
+.sev-HIGH { color: var(--guard); border-color: var(--guard); background: var(--guard-bg); }
+.sev-MEDIUM { color: var(--read); border-color: var(--read); background: var(--read-bg); }
+.sev-INFO { color: var(--muted); border-color: var(--rule-strong); background: var(--surface); }
+
+/* LENS 4: OpenAPI 3.1 Explorer */
+.code-pre {
+  margin: 0; padding: 12px; background: var(--code-bg); color: var(--code-ink);
+  font: 11.8px/1.6 var(--mono); overflow: auto; border: 1px solid var(--rule-strong);
+  white-space: pre;
+}
+.method { font: 700 10px var(--mono); padding: 2px 5px; border: 1px solid; min-width: 48px; text-align: center; display: inline-block; }
+.m-GET { color: var(--read); border-color: var(--read); background: var(--read-bg); }
+.m-POST { color: var(--ok); border-color: var(--ok); background: var(--ok-bg); }
+.m-PUT, .m-PATCH { color: var(--guard); border-color: var(--guard); background: var(--guard-bg); }
+.m-DELETE { color: var(--write); border-color: var(--write); background: var(--write-bg); }
+
+.schema-tree details { margin-left: 14px; border-left: 1px solid var(--rule); padding-left: 8px; }
+.schema-tree summary { cursor: pointer; font: 600 12px var(--mono); padding: 3px 0; }
+.schema-leaf { font: 12px/1.6 var(--mono); padding: 2px 0; }
+
+/* LENS 5: Request-to-Row & OTel Waterfall */
+.l5-layout { flex: 1; min-height: 0; display: grid; grid-template-rows: 44% 56%; }
+.swimlanes {
+  overflow: auto; padding: 14px 16px; border-bottom: 1px solid var(--rule-strong); background: var(--paper);
+  display: grid; grid-template-columns: repeat(4, minmax(210px, 1fr)); gap: 12px;
+}
+.lane { border: 1px solid var(--rule-strong); background: var(--raised); display: flex; flex-direction: column; }
+.lane.lane-tx { border-color: var(--async); }
+.lane-head {
+  padding: 7px 10px; border-bottom: 1px solid var(--rule); background: var(--surface);
+  font: 700 10px var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted);
+}
+.lane.lane-tx .lane-head { background: var(--async-bg); color: var(--async); }
+.lane-steps { padding: 8px; display: flex; flex-direction: column; gap: 7px; }
+.sim-step {
+  padding: 8px 9px; border: 1px solid var(--rule); background: var(--paper); cursor: pointer;
+  transition: opacity 150ms var(--ease-enter), border-color 35ms linear;
+}
+.sim-step.future { opacity: 0.30; border-style: dashed; }
+.sim-step.done { opacity: 0.78; }
+.sim-step.current { opacity: 1; border-color: var(--async); border-width: 1.5px; box-shadow: inset 3px 0 0 var(--async); }
+.sim-step.err { border-color: var(--write); box-shadow: inset 3px 0 0 var(--write); background: var(--write-bg); }
+.sim-step strong { display: block; font: 700 11.5px var(--mono); }
+.sim-step span { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+.l5-bottom { min-height: 0; display: grid; grid-template-columns: 1.55fr 1fr; }
+.waterfall-pane { overflow-y: auto; padding: 14px 16px; border-right: 1px solid var(--rule-strong); background: var(--raised); }
+.wf-row {
+  display: grid; grid-template-columns: 220px 1fr 68px; gap: 10px; align-items: center;
+  padding: 6px 8px; border-bottom: 1px solid var(--rule); cursor: pointer; font: 11.5px var(--mono);
+}
+.wf-row:hover { background: var(--surface); }
+.wf-row.active { background: var(--async-bg); }
+.wf-track { position: relative; height: 14px; background: var(--surface); border: 1px solid var(--rule); }
+.wf-bar { position: absolute; top: 1px; bottom: 1px; background: var(--async); min-width: 4px; }
+.wf-bar.bar-tx { background: var(--read); }
+.wf-bar.bar-ext { background: var(--ext); }
+.wf-bar.bar-err { background: var(--write); }
+.wf-bar.bar-undo { background: var(--guard); }
+
+.metrics-pane { overflow-y: auto; padding: 14px 16px; background: var(--paper); }
+
+/* Command Palette & Snapshot Diff Modals */
+dialog.modal {
+  padding: 0; border: 1px solid var(--rule-strong); background: var(--raised); color: var(--ink);
+  width: min(680px, calc(100vw - 32px)); max-height: 76vh; overflow: hidden;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+dialog.modal::backdrop { background: rgba(10, 14, 20, 0.55); }
+.modal-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--rule); }
+.modal-head input { flex: 1; border: 0; background: transparent; font: 500 13.5px var(--mono); outline: none; }
+.pal-list { max-height: 55vh; overflow-y: auto; }
+.pal-row {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 8px 13px; border-bottom: 1px solid var(--rule); cursor: pointer; font: 12px var(--mono);
+}
+.pal-row.active, .pal-row:hover { background: var(--async-bg); }
+.pal-foot { padding: 7px 12px; border-top: 1px solid var(--rule); font: 10.5px var(--mono); color: var(--muted); display: flex; justify-content: space-between; }
+
+.diff-body { padding: 14px; overflow-y: auto; max-height: 62vh; }
+
+@media (max-width: 1024px) {
+  .atlas-grid, .split-3, .l3-grid, .l5-bottom, .swimlanes { grid-template-columns: 1fr; }
+  .l1-body.with-inspector { grid-template-columns: 1fr; }
+  .inspector { position: absolute; right: 0; top: 0; bottom: 0; width: min(370px, 92vw); z-index: 20; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .view.active { animation: none; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="stamp">
+      <span class="stamp-mark" aria-hidden="true"></span>
+      <span class="stamp-name" id="svc-name">mtc anatomy</span>
+      <span class="stamp-counts" id="svc-counts">loading…</span>
+    </div>
+    <nav class="lenses" role="tablist" aria-label="Anatomy lenses">
+      <button type="button" class="lens-btn" role="tab" data-lens="blast" aria-selected="true"><span class="kbd">1</span> Constellation</button>
+      <button type="button" class="lens-btn" role="tab" data-lens="schema" aria-selected="false"><span class="kbd">2</span> Schema &amp; RLS</button>
+      <button type="button" class="lens-btn" role="tab" data-lens="contention" aria-selected="false"><span class="kbd">3</span> Contention</button>
+      <button type="button" class="lens-btn" role="tab" data-lens="openapi" aria-selected="false"><span class="kbd">4</span> OpenAPI 3.1</button>
+      <button type="button" class="lens-btn" role="tab" data-lens="trace" aria-selected="false"><span class="kbd">5</span> Request &amp; OTel</button>
+    </nav>
+    <div class="top-right">
+      <button type="button" class="btn" id="btn-palette"><span class="kbd">⌘K</span> Search</button>
+      <button type="button" class="btn btn-subtle" id="btn-diff">Diff</button>
+      <button type="button" class="btn btn-subtle" id="btn-theme" aria-label="Toggle theme" title="Toggle light/dark theme">◐</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <!-- LENS 1: CONSTELLATION (WebGL2) / DOMAIN PLATES / 5-COL BLAST-RADIUS -->
+    <section class="view active" id="view-blast">
+      <div class="subbar">
+        <div class="subbar-group">
+          <button type="button" class="btn active" id="l1-mode-gl">Constellation (WebGL2)</button>
+          <button type="button" class="btn" id="l1-mode-plates">Domain Plates</button>
+          <button type="button" class="btn" id="l1-mode-dag" disabled>Blast-Radius Focus</button>
+          <div class="crumbs" id="l1-crumbs"></div>
+        </div>
+        <div class="subbar-group" id="l1-dag-controls" hidden>
+          <button type="button" class="btn active" data-hops="1">1-Hop</button>
+          <button type="button" class="btn" data-hops="2">2-Hop</button>
+          <button type="button" class="btn btn-subtle" id="l1-fit">Fit <span class="kbd">0</span></button>
+          <button type="button" class="btn" id="l1-to-trace">Simulate Trace →</button>
+        </div>
+      </div>
+      <div class="l1-body" id="l1-body">
+        <div class="l1-canvas-wrap">
+          <div class="gl-stage active" id="gl-stage">
+            <canvas id="gl-canvas"></canvas>
+            <div class="gl-hud" id="gl-hud"></div>
+            <div class="gl-status" id="gl-status">WebGL2 ready</div>
+            <div class="gl-legend">
+              <span><i class="dot dot-t" style="display:inline-block"></i> Table</span>
+              <span><i class="dot dot-f" style="display:inline-block"></i> Feature</span>
+              <span><i class="dot dot-k" style="display:inline-block"></i> Topic/Sink</span>
+              <span><i class="dot dot-s" style="display:inline-block"></i> Ext Service</span>
+              <span>Click any node → Blast-Radius</span>
+            </div>
+          </div>
+          <div class="atlas-grid" id="atlas-grid" hidden></div>
+          <div class="dag-stage" id="dag-stage">
+            <svg id="dag-svg" aria-label="Deterministic blast-radius graph">
+              <defs>
+                <marker id="m-write" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L10 5L0 9z" fill="var(--write)"/></marker>
+                <marker id="m-read" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 2L9 5L0 8z" fill="var(--read)"/></marker>
+                <marker id="m-guard" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L10 5L0 9z" fill="var(--guard)"/></marker>
+                <marker id="m-async" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L10 5L0 9z" fill="var(--async)"/></marker>
+                <marker id="m-ext" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L10 5L0 9z" fill="var(--ext)"/></marker>
+                <marker id="m-fk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><circle cx="5" cy="5" r="3" fill="none" stroke="var(--rule-strong)" stroke-width="1.5"/></marker>
+              </defs>
+              <g id="dag-viewport"></g>
+            </svg>
+          </div>
+        </div>
+        <aside class="inspector" id="l1-inspector" aria-label="Node inspector"></aside>
+      </div>
+    </section>
+
+    <!-- LENS 2: SCHEMA & RLS ATLAS -->
+    <section class="view" id="view-schema">
+      <div class="subbar">
+        <div class="subbar-group" id="schema-filters">
+          <button type="button" class="btn active" data-sf="all">All Tables</button>
+          <button type="button" class="btn" data-sf="rls">FORCE RLS</button>
+          <button type="button" class="btn" data-sf="shared">Shared</button>
+          <button type="button" class="btn" data-sf="guarded">Guarded</button>
+          <button type="button" class="btn" data-sf="postgis">PostGIS</button>
+          <button type="button" class="btn" data-sf="hot">High Contention</button>
+        </div>
+        <div class="subbar-group">
+          <span class="mono" style="font-size:11px;color:var(--muted)" id="schema-summary"></span>
+        </div>
+      </div>
+      <div class="split-3">
+        <div class="pane" style="background:var(--raised)">
+          <div class="pane-search"><input class="input" id="schema-search" type="search" placeholder="Filter tables or columns…"></div>
+          <div id="schema-list"></div>
+        </div>
+        <div class="pane schema-main" id="schema-detail"></div>
+        <div class="pane" style="background:var(--raised)" id="schema-touchers"></div>
+      </div>
+    </section>
+
+    <!-- LENS 3: CONTENTION & FORENSIC HEATMAP -->
+    <section class="view" id="view-contention">
+      <div class="subbar">
+        <div class="subbar-group">
+          <span class="mono" style="font-weight:700;font-size:11.5px">CONCURRENCY &amp; BOUNDARY COLLISION MATRIX</span>
+          <button type="button" class="btn active" id="c-only-hot">Active Contention Only</button>
+          <button type="button" class="btn" id="c-all-tables">Show All Tables</button>
+        </div>
+        <div class="subbar-group" id="finding-filters">
+          <button type="button" class="btn active" data-sev="ALL">All Findings</button>
+          <button type="button" class="btn" data-sev="CRITICAL">Critical</button>
+          <button type="button" class="btn" data-sev="HIGH">High</button>
+          <button type="button" class="btn" data-sev="MEDIUM">Medium</button>
+          <button type="button" class="btn" data-sev="INFO">Info</button>
+        </div>
+      </div>
+      <div class="l3-grid">
+        <div class="pane" style="padding:14px;background:var(--paper)" id="contention-matrix"></div>
+        <div class="pane" style="background:var(--raised)" id="findings-list"></div>
+      </div>
+    </section>
+
+    <!-- LENS 4: OPENAPI 3.1 EXPLORER -->
+    <section class="view" id="view-openapi">
+      <div class="subbar">
+        <div class="subbar-group">
+          <span class="mono" style="font-weight:700;font-size:11.5px" id="oa-stats">OpenAPI 3.1</span>
+          <button type="button" class="btn btn-subtle" id="oa-clear-filter" hidden>Clear Table Filter ×</button>
+        </div>
+        <div class="subbar-group">
+          <button type="button" class="btn btn-subtle" id="oa-download">Export OpenAPI 3.1 JSON</button>
+        </div>
+      </div>
+      <div class="split-3">
+        <div class="pane" style="background:var(--raised)">
+          <div class="pane-search"><input class="input" id="oa-search" type="search" placeholder="Search routes, methods, features…"></div>
+          <div id="oa-list"></div>
+        </div>
+        <div class="pane schema-main" id="oa-detail"></div>
+        <div class="pane" style="padding:14px;background:var(--raised)" id="oa-workbench"></div>
+      </div>
+    </section>
+
+    <!-- LENS 5: REQUEST-TO-ROW & OTEL WATERFALL -->
+    <section class="view" id="view-trace">
+      <div class="subbar">
+        <div class="subbar-group">
+          <label class="mono" style="font-size:11px;color:var(--muted)" for="trace-feature">Target:</label>
+          <select class="input" id="trace-feature" style="width:240px;padding:4px 7px"></select>
+          <label class="mono" style="font-size:11px;color:var(--muted)" for="trace-scenario">Scenario:</label>
+          <select class="input" id="trace-scenario" style="width:225px;padding:4px 7px">
+            <option value="happy">200/201 Happy Path</option>
+            <option value="rls404">404 Cross-Tenant (PG 17 FORCE RLS)</option>
+            <option value="guard409">409 Flow Guard Conflict (ErrGuarded)</option>
+            <option value="stale412">412 Stale If-Match Precondition</option>
+            <option value="undo503">503 Downstream Failure → Saga Undo*</option>
+            <option value="kill9">⚡ SIGKILL Crash Recovery (River/Outbox)</option>
+          </select>
+        </div>
+        <div class="subbar-group">
+          <button type="button" class="btn" id="trace-prev">◀ Step</button>
+          <button type="button" class="btn active" id="trace-play">▶ Play</button>
+          <button type="button" class="btn" id="trace-next">Step ▶</button>
+          <button type="button" class="btn btn-subtle" id="trace-import">Import OTLP/Jaeger JSON</button>
+          <select class="input" id="trace-presets" aria-label="Load sample trace" hidden><option value="">Load sample trace</option></select>
+          <input type="file" id="trace-file" accept=".json" hidden>
+        </div>
+      </div>
+      <div class="l5-layout">
+        <div class="swimlanes" id="trace-swimlanes"></div>
+        <div class="l5-bottom">
+          <div class="waterfall-pane" id="trace-waterfall"></div>
+          <div class="metrics-pane" id="trace-metrics"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- COMMAND PALETTE -->
+<dialog class="modal" id="palette-dialog" aria-label="Command palette">
+  <div class="modal-head">
+    <span class="kbd">⌘K</span>
+    <input id="pal-input" type="search" placeholder="Search tables (t:), features (e:), columns (c:), guarded (g:), topics (k:), risks (x:)…">
+    <button type="button" class="btn btn-subtle" id="pal-close">ESC</button>
+  </div>
+  <div class="pal-list" id="pal-list"></div>
+  <div class="pal-foot">
+    <span>Facets: <code>t:</code> table · <code>e:</code> feature · <code>c:</code> column · <code>g:</code> guarded · <code>k:</code> topic/sink · <code>x:</code> hazard</span>
+    <span><span class="kbd">↑↓</span> navigate · <span class="kbd">↵</span> open</span>
+  </div>
+</dialog>
+
+<!-- SNAPSHOT DIFF MODAL -->
+<dialog class="modal" id="diff-dialog" aria-label="Architecture diff in time">
+  <div class="modal-head">
+    <strong class="mono" style="font-size:12px">ARCHITECTURE SNAPSHOT DIFF (ZERO-SERVER)</strong>
+    <span style="flex:1"></span>
+    <button type="button" class="btn btn-subtle" id="diff-close">Close</button>
+  </div>
+  <div class="diff-body" id="diff-body">
+    <p style="margin:0 0 10px;color:var(--muted)">Load any previous <code>anatomy.html</code> or <code>anatomy.json</code> snapshot to compare structural SHA-256 fingerprints for routes, tables, guarded columns, FKs, and edges locally in your browser.</p>
+    <input type="file" id="diff-file" accept=".html,.json" class="input">
+    <div id="diff-results" style="margin-top:14px"></div>
+  </div>
+</dialog>
+
+<script type="application/json" id="mtc-anatomy-data">{"v":1,"service":"github.com/everything-dies/mtc-starter","repoUrl":"https://github.com/everything-dies/mtc-starter/blob/main","fingerprint":"2907e817fad2","audit":{"trustedBase":[{"category":"authorize_noop","severity":"MEDIUM","feature":"create-note","file":"features/create-note/contracts.go","line":29,"detail":"Authorize contract unconditionally returns nil"},{"category":"authorize_noop","severity":"MEDIUM","feature":"get-note","file":"features/get-note/contracts.go","line":30,"detail":"Authorize contract unconditionally returns nil"},{"category":"authorize_noop","severity":"MEDIUM","feature":"list-notes","file":"features/list-notes/contracts.go","line":20,"detail":"Authorize contract unconditionally returns nil"}],"features":3,"byKind":{"http":3},"httpByWork":{"list":1,"steps":2},"tenantScoped":3,"regional":0,"fanoutTenants":0,"serializable":0,"idempotent":0,"cached":0,"audited":0,"partnerHmac":0,"tracked":0,"replay":0,"multipartOrRaw":0,"guardedTables":null,"externalServices":null,"outboxSinks":null,"publishedTopics":null,"astGuardrails":"PASS"},"tables":[{"id":"t:notes","name":"notes","file":"store/migrations/00001_notes.sql","line":3,"handle":"Notes","domain":"notes","kind":"table","scope":"tenant","rls":true,"postgis":false,"pk":["tenant","id"],"guarded":null,"heat":5,"readers":2,"writers":1,"hazards":{"serializable":0,"lock":0,"replace":0,"claim":0,"fanout":0,"guard":0,"outsideTx":0,"occ":0,"upsert":0},"cyclicFK":false,"fingerprint":"3e881b1f51c8","columns":[{"name":"tenant","type":"text","notNull":true,"pk":true,"fk":"tenants.id","default":"current_setting('app.tenant')","guarded":false,"spatial":false,"srid":0},{"name":"id","type":"text","notNull":true,"pk":true,"fk":"","default":"","guarded":false,"spatial":false,"srid":0},{"name":"version","type":"bigint","notNull":true,"pk":false,"fk":"","default":"1","guarded":false,"spatial":false,"srid":0},{"name":"body","type":"text","notNull":true,"pk":false,"fk":"","default":"","guarded":false,"spatial":false,"srid":0}],"fks":[{"cols":["tenant"],"to":"tenants","toCols":["id"],"onDelete":"","deferrable":false,"indexed":true,"cyclic":false}],"indexes":[]},{"id":"t:tenants","name":"tenants","handle":"Tenants","domain":"tenants","kind":"table","scope":"shared","rls":false,"postgis":false,"pk":["id"],"guarded":null,"heat":0,"readers":0,"writers":0,"hazards":{"serializable":0,"lock":0,"replace":0,"claim":0,"fanout":0,"guard":0,"outsideTx":0,"occ":0,"upsert":0},"cyclicFK":false,"fingerprint":"c00944adbdc8","columns":[{"name":"id","type":"text","notNull":true,"pk":true,"fk":"","default":"","guarded":false,"spatial":false,"srid":0},{"name":"region","type":"text","notNull":true,"pk":false,"fk":"","default":"","guarded":false,"spatial":false,"srid":0},{"name":"name","type":"text","notNull":true,"pk":false,"fk":"","default":"","guarded":false,"spatial":false,"srid":0},{"name":"disabled","type":"boolean","notNull":true,"pk":false,"fk":"","default":"false","guarded":false,"spatial":false,"srid":0},{"name":"version","type":"bigint","notNull":true,"pk":false,"fk":"","default":"1","guarded":false,"spatial":false,"srid":0}],"fks":[],"indexes":[{"name":"tenants_enabled_by_region","cols":["region","id"],"method":"btree","unique":false,"partial":true}]}],"features":[{"id":"f:create-note","name":"create-note","domain":"notes","kind":"http","work":"steps","scope":"tenant","auth":"bearer","roles":null,"permission":"write","isolation":"","retries":0,"invariants":null,"calls":null,"publish":null,"topic":"","guard":null,"sagaSteps":[],"auditAction":"","authorizeNoop":true,"file":"features/create-note/contracts.go","fingerprint":"9f4bb05dddea","endpoints":[{"method":"POST","path":"/notes","role":"","status":201,"params":null,"reqMedia":"application/json","req":{"properties":{"body":{"type":"string"}},"required":["body"],"type":"object"},"respMedia":"application/json","res":{"$ref":"#/components/schemas/CreateNoteOutput"},"errors":[400,401,403,404,409,422,500,503]}]},{"id":"f:get-note","name":"get-note","domain":"notes","kind":"http","work":"steps","scope":"tenant","auth":"bearer","roles":null,"permission":"read","isolation":"","retries":0,"invariants":null,"calls":null,"publish":null,"topic":"","guard":null,"sagaSteps":[],"auditAction":"","authorizeNoop":true,"file":"features/get-note/contracts.go","fingerprint":"0417bfc0f67a","endpoints":[{"method":"GET","path":"/notes/{id}","role":"","status":200,"params":[{"in":"path","name":"id","required":true,"schema":{"type":"string"}}],"reqMedia":"","req":null,"respMedia":"application/json","res":{"$ref":"#/components/schemas/GetNoteOutput"},"errors":[400,401,403,404,409,422,500,503]}]},{"id":"f:list-notes","name":"list-notes","domain":"notes","kind":"http","work":"list","scope":"tenant","auth":"bearer","roles":null,"permission":"read","isolation":"","retries":0,"invariants":null,"calls":null,"publish":null,"topic":"","guard":null,"sagaSteps":[],"auditAction":"","authorizeNoop":true,"file":"features/list-notes/contracts.go","fingerprint":"f4b4561c9955","endpoints":[{"method":"GET","path":"/notes","role":"","status":200,"params":null,"reqMedia":"","req":null,"respMedia":"application/json","res":{"$ref":"#/components/schemas/ListNotesOutput"},"errors":[400,401,403,404,409,422,500,503]}]}],"edges":[{"from":"t:flow_guards","to":"t:flow_runs","kind":"fk","ops":null,"via":null,"file":"store/migrations","fingerprint":"0c7a450661ad"},{"from":"t:notes","to":"t:tenants","kind":"fk","ops":null,"via":null,"file":"store/migrations","fingerprint":"c6b647ac26c0"},{"from":"t:outbox_deliveries","to":"t:outbox_messages","kind":"fk","ops":null,"via":null,"file":"store/migrations","fingerprint":"e245617128c3"},{"from":"f:create-note","to":"t:notes","kind":"table","ops":["read","write_insert"],"via":null,"file":"features/create-note/contracts.go","fingerprint":"c72ef29bd531"},{"from":"f:get-note","to":"t:notes","kind":"table","ops":["read"],"via":null,"file":"features/get-note/contracts.go","fingerprint":"aea1c1d723ab"},{"from":"f:list-notes","to":"t:notes","kind":"table","ops":["read"],"via":null,"file":"features/list-notes/contracts.go","fingerprint":"21769032a4d0"}],"findings":[{"severity":"INFO","code":"ORPHAN_TABLE","title":"Schema table tenants has no static feature references","detail":"Defined in SQL migrations without direct or lib-transitive table handle calls.","targets":["t:tenants"]}],"schemas":{"CreateNoteOutput":{"properties":{"body":{"type":"string"},"id":{"type":"string"}},"required":["body","id"],"type":"object"},"ErrorResponse":{"properties":{"code":{"type":"string"},"currentVersion":{"format":"int64","type":"integer"},"error":{"type":"string"},"field":{"type":"string"},"nextAction":{"type":"string"}},"required":["error"],"type":"object"},"GetNoteOutput":{"properties":{"body":{"type":"string"},"id":{"type":"string"},"version":{"format":"int64","type":"integer"}},"required":["body","id","version"],"type":"object"},"ListNotesOutput":{"properties":{"body":{"type":"string"},"id":{"type":"string"},"version":{"format":"int64","type":"integer"}},"required":["body","id","version"],"type":"object"},"Problem":{"properties":{"code":{"type":"string"},"currentVersion":{"format":"int64","type":"integer"},"error":{"type":"string"},"field":{"type":"string"},"nextAction":{"type":"string"}},"required":["error"],"type":"object"},"TrackedStatus":{"properties":{"acceptedAt":{"format":"date-time","type":"string"},"error":{"properties":{"code":{"type":"string"}},"type":"object"},"expiresAt":{"format":"date-time","type":"string"},"finishedAt":{"format":"date-time","type":"string"},"id":{"type":"string"},"result":{},"startedAt":{"format":"date-time","type":"string"},"state":{"type":"string"}},"required":["id","state","acceptedAt"],"type":"object"}}}</script>
+<script>
+(() => {
+  'use strict';
+
+  const DATA = JSON.parse(document.getElementById('mtc-anatomy-data').textContent);
+
+  // ---- Indexes ----
+  const nodes = new Map();
+  const tableById = new Map();
+  const featById = new Map();
+  const outEdges = new Map();
+  const inEdges = new Map();
+  const domainMap = new Map();
+
+  function addNode(n) {
+    nodes.set(n.id, n);
+    if (!outEdges.has(n.id)) outEdges.set(n.id, []);
+    if (!inEdges.has(n.id)) inEdges.set(n.id, []);
+    const d = n.domain || 'core';
+    if (!domainMap.has(d)) domainMap.set(d, { id: d, tables: [], features: [], others: [] });
+    if (n.nodeKind === 'table') domainMap.get(d).tables.push(n);
+    else if (n.nodeKind === 'feature') domainMap.get(d).features.push(n);
+    else domainMap.get(d).others.push(n);
+  }
+
+  for (const t of DATA.tables || []) {
+    const n = { id: t.id, label: t.name, nodeKind: 'table', domain: t.domain || 'core', raw: t };
+    tableById.set(t.id, t);
+    addNode(n);
+  }
+  for (const f of DATA.features || []) {
+    const n = { id: f.id, label: f.name, nodeKind: 'feature', domain: f.domain || 'core', raw: f };
+    featById.set(f.id, f);
+    addNode(n);
+  }
+  for (const e of DATA.topics || []) addNode({ id: e.id, label: e.name, nodeKind: 'topic', domain: 'async', raw: e });
+  for (const k of DATA.sinks || []) addNode({ id: k.id, label: k.name, nodeKind: 'sink', domain: 'async', raw: k });
+  for (const s of DATA.services || []) addNode({ id: s.id, label: s.name, nodeKind: 'service', domain: 'external', raw: s });
+
+  const allEdges = [];
+  for (const ed of DATA.edges || []) {
+    if (!nodes.has(ed.from) || !nodes.has(ed.to)) continue;
+    allEdges.push(ed);
+    outEdges.get(ed.from).push(ed);
+    inEdges.get(ed.to).push(ed);
+  }
+
+  const allEndpoints = [];
+  for (const f of DATA.features || []) {
+    for (const ep of f.endpoints || []) {
+      allEndpoints.push({ feature: f, ep, key: ep.method + ' ' + ep.path });
+    }
+  }
+  allEndpoints.sort((a, b) => (a.ep.path + a.ep.method).localeCompare(b.ep.path + b.ep.method));
+
+  // ---- Header Stamp ----
+  document.title = `${DATA.service || 'mtc'} — mtc anatomy`;
+  document.getElementById('svc-name').textContent = DATA.service || 'mtc service';
+  document.getElementById('svc-counts').textContent =
+    `${(DATA.tables || []).length}T · ${(DATA.features || []).length}F · ${allEndpoints.length}OP · ${Object.keys(DATA.schemas || {}).length}S · ${(DATA.findings || []).length} FINDINGS · #${(DATA.fingerprint || '').slice(0, 8)}`;
+
+  // ---- Theme Toggle (Modern Web Guidance) ----
+  const metaCS = document.querySelector('meta[name="color-scheme"]');
+  const mqlDark = matchMedia('(prefers-color-scheme: dark)');
+  function isDark() {
+    if (metaCS.content === 'dark') return true;
+    if (metaCS.content === 'light') return false;
+    return mqlDark.matches;
+  }
+  document.getElementById('btn-theme').addEventListener('click', () => {
+    const next = isDark() ? 'light' : 'dark';
+    const sys = mqlDark.matches ? 'dark' : 'light';
+    if (next === sys) { try { localStorage.removeItem('mtc-anatomy-scheme'); } catch {} metaCS.content = 'light dark'; }
+    else { try { localStorage.setItem('mtc-anatomy-scheme', next); } catch {} metaCS.content = next; }
+    if (glRenderer) glRenderer.render();
+  });
+
+  // ---- App State ----
+  const state = {
+    lens: 'blast',
+    l1Mode: 'gl', // gl | plates | dag
+    focusId: null,
+    selectedId: null,
+    hops: 1,
+    trail: [],
+    schemaFilter: 'all',
+    schemaId: (DATA.tables && DATA.tables[0]) ? DATA.tables[0].id : null,
+    contentionOnlyHot: true,
+    findingSev: 'ALL',
+    oaTableFilter: null,
+    oaKey: allEndpoints[0] ? allEndpoints[0].key : null,
+    traceFeatId: (DATA.features && DATA.features[0]) ? DATA.features[0].id : null,
+    traceScenario: 'happy',
+    traceStep: 0,
+    traceImported: null,
+    playTimer: null,
+  };
+
+  function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function sourceHref(file, line) {
+    if (!file || !(DATA.repoUrl?.startsWith('https://') || DATA.repoUrl?.startsWith('http://'))) return '';
+    return `${DATA.repoUrl}/${file.replace(/^\/+/, '')}${line > 0 ? '#L' + line : ''}`;
+  }
+
+  function sourceLinkHtml(file, line, label) {
+    const href = sourceHref(file, line);
+    return href ? `<a class="src-link" href="${esc(href)}" target="_blank" rel="noopener">${esc(label)} ↗</a>` : `<code>${esc(label)}</code>`;
+  }
+
+  // ---- Lens Switching ----
+  const lensBtns = [...document.querySelectorAll('.lens-btn')];
+  function setLens(lens) {
+    state.lens = lens;
+    lensBtns.forEach(b => b.setAttribute('aria-selected', String(b.dataset.lens === lens)));
+    document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + lens));
+    if (lens === 'blast' && state.l1Mode === 'gl' && glRenderer) {
+      requestAnimationFrame(() => { glRenderer.resize(); glRenderer.render(); });
+    }
+    if (lens === 'schema') renderSchema();
+    if (lens === 'contention') renderContention();
+    if (lens === 'openapi') renderOpenAPI();
+    if (lens === 'trace') renderTrace();
+  }
+  lensBtns.forEach(b => b.addEventListener('click', () => setLens(b.dataset.lens)));
+
+  // ---- LENS 1: Mode Switch & Breadcrumbs ----
+  const l1Body = document.getElementById('l1-body');
+  const glStage = document.getElementById('gl-stage');
+  const atlasGrid = document.getElementById('atlas-grid');
+  const dagStage = document.getElementById('dag-stage');
+  const dagControls = document.getElementById('l1-dag-controls');
+
+  function setL1Mode(mode) {
+    state.l1Mode = mode;
+    document.getElementById('l1-mode-gl').classList.toggle('active', mode === 'gl');
+    document.getElementById('l1-mode-plates').classList.toggle('active', mode === 'plates');
+    document.getElementById('l1-mode-dag').classList.toggle('active', mode === 'dag');
+    glStage.classList.toggle('active', mode === 'gl');
+    atlasGrid.hidden = mode !== 'plates';
+    dagStage.classList.toggle('active', mode === 'dag');
+    dagControls.hidden = mode !== 'dag';
+    if (mode === 'gl' && glRenderer) requestAnimationFrame(() => { glRenderer.resize(); glRenderer.render(); });
+    if (mode === 'plates') renderAtlasPlates();
+    if (mode === 'dag' && state.focusId) renderBlastDAG(state.focusId);
+    renderCrumbs();
+  }
+
+  document.getElementById('l1-mode-gl').addEventListener('click', () => setL1Mode('gl'));
+  document.getElementById('l1-mode-plates').addEventListener('click', () => setL1Mode('plates'));
+  document.getElementById('l1-mode-dag').addEventListener('click', () => { if (state.focusId) setL1Mode('dag'); });
+  document.querySelectorAll('[data-hops]').forEach(b => b.addEventListener('click', () => {
+    state.hops = Number(b.dataset.hops);
+    document.querySelectorAll('[data-hops]').forEach(x => x.classList.toggle('active', Number(x.dataset.hops) === state.hops));
+    if (state.focusId) renderBlastDAG(state.focusId);
+  }));
+  document.getElementById('l1-to-trace').addEventListener('click', () => {
+    if (state.focusId && featById.has(state.focusId)) state.traceFeatId = state.focusId;
+    else if (state.selectedId && featById.has(state.selectedId)) state.traceFeatId = state.selectedId;
+    setLens('trace');
+  });
+
+  function focusNode(id, pushTrail = true) {
+    if (!nodes.has(id)) return;
+    state.focusId = id;
+    state.selectedId = id;
+    document.getElementById('l1-mode-dag').disabled = false;
+    if (pushTrail && state.trail[state.trail.length - 1] !== id) {
+      state.trail.push(id);
+      if (state.trail.length > 12) state.trail.shift();
+    }
+    if (tableById.has(id)) state.schemaId = id;
+    if (featById.has(id)) state.traceFeatId = id;
+    setLens('blast');
+    setL1Mode('dag');
+    renderInspector(id);
+  }
+
+  function renderCrumbs() {
+    const el = document.getElementById('l1-crumbs');
+    if (!state.trail.length) { el.innerHTML = ''; return; }
+    el.innerHTML = state.trail.map((id, idx) => {
+      const n = nodes.get(id);
+      return `${idx > 0 ? '<span>/</span>' : ''}<button type="button" data-crumb="${idx}">${esc(n ? n.label : id)}</button>`;
+    }).join('');
+    el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+      const idx = Number(b.dataset.crumb);
+      const id = state.trail[idx];
+      state.trail = state.trail.slice(0, idx + 1);
+      focusNode(id, false);
+    }));
+  }
+
+  // ---- WebGL2 Instanced Constellation Renderer (with Canvas2D Fallback) ----
+  function createConstellationRenderer() {
+    const canvas = document.getElementById('gl-canvas');
+    const hud = document.getElementById('gl-hud');
+    const statusEl = document.getElementById('gl-status');
+
+    // Deterministic Sectorized Concentric Archipelago Layout
+    const domains = [...domainMap.values()].sort((a, b) => (b.tables.length + b.features.length + b.others.length) - (a.tables.length + a.features.length + a.others.length));
+    const totalW = domains.reduce((s, d) => s + Math.sqrt(Math.max(1, d.tables.length + d.features.length + d.others.length)), 0);
+    const gutter = 0.04;
+    const availAngle = Math.max(0.5, Math.PI * 2 - gutter * domains.length);
+
+    const nodeList = [];
+    const nodeIdx = new Map();
+    const domainCenters = [];
+    let angle = -Math.PI / 2;
+
+    for (let di = 0; di < domains.length; di++) {
+      const d = domains[di];
+      const weight = Math.sqrt(Math.max(1, d.tables.length + d.features.length + d.others.length));
+      const span = availAngle * (weight / Math.max(1, totalW));
+      const midAngle = angle + span / 2;
+      domainCenters.push({ label: d.id, x: Math.cos(midAngle) * 560, y: Math.sin(midAngle) * 560 });
+
+      const rings = [
+        { items: d.tables, rBase: 170, rStep: 42 },
+        { items: d.features, rBase: 320, rStep: 32 },
+        { items: d.others, rBase: 480, rStep: 36 },
+      ];
+      for (const ring of rings) {
+        const items = ring.items;
+        if (!items.length) continue;
+        const perArc = Math.max(3, Math.floor((span * ring.rBase) / 26));
+        items.forEach((n, idx) => {
+          const row = Math.floor(idx / perArc);
+          const col = idx % perArc;
+          const countInRow = Math.min(perArc, items.length - row * perArc);
+          const frac = (col + 0.5) / Math.max(1, countInRow);
+          const a = angle + span * (0.08 + 0.84 * frac);
+          const r = ring.rBase + row * ring.rStep;
+          const x = Math.cos(a) * r;
+          const y = Math.sin(a) * r;
+          const deg = (outEdges.get(n.id)?.length || 0) + (inEdges.get(n.id)?.length || 0);
+          const shape = n.nodeKind === 'table' ? 0 : n.nodeKind === 'feature' ? 1 : n.nodeKind === 'service' ? 3 : 2;
+          const pig = n.nodeKind === 'table' ? (n.raw.heat >= 25 ? 2 : 1) :
+            n.nodeKind === 'feature' ? (n.raw.guard ? 3 : (n.raw.kind === 'saga' ? 3 : 0)) :
+            n.nodeKind === 'service' ? 5 : 4;
+          const radius = n.nodeKind === 'table' ? Math.min(13, 6.5 + Math.sqrt(deg) * 1.1) : Math.min(9.5, 4.5 + Math.sqrt(deg) * 0.7);
+          nodeIdx.set(n.id, nodeList.length);
+          nodeList.push({ id: n.id, label: n.label, nodeKind: n.nodeKind, x, y, radius, shape, pig, deg, heat: n.raw.heat || 0 });
+        });
+      }
+      angle += span + gutter;
+    }
+
+    // Spatial hash 64x64 for O(1) picking & viewport HUD culling
+    const CELL = 80;
+    const grid = new Map();
+    for (let i = 0; i < nodeList.length; i++) {
+      const n = nodeList[i];
+      const key = `${Math.floor(n.x / CELL)},${Math.floor(n.y / CELL)}`;
+      if (!grid.has(key)) grid.set(key, []);
+      grid.get(key).push(i);
+    }
+
+    // Packed edge & node Float32Arrays
+    const edgeData = new Float32Array(allEdges.length * 6); // x1,y1,x2,y2,pig,alpha
+    let edgeCount = 0;
+    for (const ed of allEdges) {
+      const si = nodeIdx.get(ed.from), ti = nodeIdx.get(ed.to);
+      if (si === undefined || ti === undefined) continue;
+      const s = nodeList[si], t = nodeList[ti];
+      const pig = ed.kind === 'guard' ? 3 : ed.kind === 'service' ? 5 :
+        (ed.kind === 'publish' || ed.kind === 'sink' || ed.kind === 'consume' || ed.kind === 'flow_event') ? 4 :
+        (ed.ops && ed.ops.some(o => o.startsWith('write') || o === 'lock' || o === 'replace' || o === 'delete')) ? 2 :
+        ed.kind === 'fk' ? 6 : 1;
+      const off = edgeCount * 6;
+      edgeData[off] = s.x; edgeData[off + 1] = s.y;
+      edgeData[off + 2] = t.x; edgeData[off + 3] = t.y;
+      edgeData[off + 4] = pig; edgeData[off + 5] = ed.kind === 'fk' ? 0.28 : 0.22;
+      edgeCount++;
+    }
+
+    const nodePosRad = new Float32Array(nodeList.length * 5); // x,y,rad,shape,pig
+    for (let i = 0; i < nodeList.length; i++) {
+      const n = nodeList[i];
+      const off = i * 5;
+      nodePosRad[off] = n.x; nodePosRad[off + 1] = n.y; nodePosRad[off + 2] = n.radius;
+      nodePosRad[off + 3] = n.shape; nodePosRad[off + 4] = n.pig;
+    }
+
+    const cam = { x: 0, y: 0, zoom: 0.72 };
+    let gl = null;
+    let progNode = null, progEdge = null, vaoNode = null, vaoEdge = null;
+    let ctx2d = null;
+    let modeLabel = 'Canvas2D';
+
+    try { gl = canvas.getContext('webgl2', { antialias: true, alpha: true }); } catch {}
+
+    function compile(type, src) {
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+      return sh;
+    }
+    function link(vs, fs) {
+      const p = gl.createProgram();
+      gl.attachShader(p, compile(gl.VERTEX_SHADER, vs));
+      gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+      gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+      return p;
+    }
+
+    if (gl) {
+      try {
+        progEdge = link(`#version 300 es
+          precision highp float;
+          layout(location=0) in float a_t;
+          layout(location=1) in vec2 a_src;
+          layout(location=2) in vec2 a_dst;
+          layout(location=3) in float a_pig;
+          layout(location=4) in float a_alpha;
+          uniform vec2 u_res; uniform vec3 u_cam;
+          out float v_pig; out float v_alpha;
+          void main() {
+            vec2 p = mix(a_src, a_dst, a_t);
+            vec2 sp = (p - u_cam.xy) * u_cam.z;
+            vec2 ndc = (sp / (u_res * 0.5)) * vec2(1.0, -1.0);
+            gl_Position = vec4(ndc, 0.0, 1.0);
+            v_pig = a_pig; v_alpha = a_alpha;
+          }`, `#version 300 es
+          precision highp float;
+          in float v_pig; in float v_alpha;
+          uniform vec4 u_pal[7];
+          out vec4 outColor;
+          void main() {
+            int idx = clamp(int(v_pig + 0.5), 0, 6);
+            vec4 c = u_pal[idx];
+            outColor = vec4(c.rgb, c.a * v_alpha);
+          }`);
+
+        progNode = link(`#version 300 es
+          precision highp float;
+          layout(location=0) in vec2 a_quad;
+          layout(location=1) in vec2 a_pos;
+          layout(location=2) in float a_rad;
+          layout(location=3) in float a_shape;
+          layout(location=4) in float a_pig;
+          uniform vec2 u_res; uniform vec3 u_cam;
+          out vec2 v_uv; out float v_shape; out float v_pig;
+          void main() {
+            vec2 world = a_pos + a_quad * (a_rad / max(0.35, min(1.5, u_cam.z)));
+            vec2 sp = (world - u_cam.xy) * u_cam.z;
+            vec2 ndc = (sp / (u_res * 0.5)) * vec2(1.0, -1.0);
+            gl_Position = vec4(ndc, 0.0, 1.0);
+            v_uv = a_quad; v_shape = a_shape; v_pig = a_pig;
+          }`, `#version 300 es
+          precision highp float;
+          in vec2 v_uv; in float v_shape; in float v_pig;
+          uniform vec4 u_pal[7]; uniform vec4 u_bg;
+          out vec4 outColor;
+          void main() {
+            vec2 p = v_uv;
+            float d = 0.0;
+            int sh = int(v_shape + 0.5);
+            if (sh == 0) d = max(abs(p.x), abs(p.y)) - 0.85;
+            else if (sh == 1) d = length(p) - 0.86;
+            else if (sh == 2) d = (abs(p.x) + abs(p.y)) - 0.92;
+            else d = max(max(abs(p.x), abs(p.y)) - 0.84, (abs(p.x) + abs(p.y)) - 1.15);
+            float aa = max(fwidth(d), 0.04);
+            float alpha = 1.0 - smoothstep(-aa, aa, d);
+            if (alpha < 0.01) discard;
+            int idx = clamp(int(v_pig + 0.5), 0, 6);
+            vec4 col = u_pal[idx];
+            float border = smoothstep(-0.26, -0.18, d);
+            vec3 rgb = mix(u_bg.rgb, col.rgb, max(0.24, border));
+            outColor = vec4(rgb, alpha);
+          }`);
+
+        vaoEdge = gl.createVertexArray();
+        gl.bindVertexArray(vaoEdge);
+        const bT = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, bT);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 1]), gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 1, gl.FLOAT, false, 0, 0);
+        const bE = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, bE);
+        gl.bufferData(gl.ARRAY_BUFFER, edgeData.subarray(0, edgeCount * 6), gl.STATIC_DRAW);
+        [[1, 2, 0], [2, 2, 8], [3, 1, 16], [4, 1, 20]].forEach(([loc, sz, off]) => {
+          gl.enableVertexAttribArray(loc);
+          gl.vertexAttribPointer(loc, sz, gl.FLOAT, false, 24, off);
+          gl.vertexAttribDivisor(loc, 1);
+        });
+
+        vaoNode = gl.createVertexArray();
+        gl.bindVertexArray(vaoNode);
+        const bQ = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, bQ);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+        const bN = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, bN);
+        gl.bufferData(gl.ARRAY_BUFFER, nodePosRad, gl.STATIC_DRAW);
+        [[1, 2, 0], [2, 1, 8], [3, 1, 12], [4, 1, 16]].forEach(([loc, sz, off]) => {
+          gl.enableVertexAttribArray(loc);
+          gl.vertexAttribPointer(loc, sz, gl.FLOAT, false, 20, off);
+          gl.vertexAttribDivisor(loc, 1);
+        });
+        gl.bindVertexArray(null);
+        modeLabel = 'WebGL2 Instanced';
+      } catch {
+        gl = null;
+      }
+    }
+    if (!gl) {
+      ctx2d = canvas.getContext('2d');
+      modeLabel = 'Canvas2D';
+    }
+
+    function paletteRGBA() {
+      const dark = isDark();
+      return dark ? [
+        0.90, 0.93, 0.96, 1,   // 0 ink
+        0.39, 0.64, 1.00, 1,   // 1 read
+        0.97, 0.44, 0.44, 1,   // 2 write
+        0.98, 0.75, 0.14, 1,   // 3 guard
+        0.18, 0.83, 0.75, 1,   // 4 async
+        0.75, 0.52, 0.99, 1,   // 5 ext
+        0.55, 0.61, 0.68, 1,   // 6 fk
+      ] : [
+        0.08, 0.10, 0.13, 1,
+        0.10, 0.31, 0.85, 1,
+        0.73, 0.11, 0.11, 1,
+        0.71, 0.33, 0.04, 1,
+        0.06, 0.46, 0.43, 1,
+        0.43, 0.16, 0.85, 1,
+        0.32, 0.37, 0.43, 1,
+      ];
+    }
+
+    function resize() {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const r = canvas.getBoundingClientRect();
+      if (r.width < 10 || r.height < 10) return;
+      canvas.width = Math.round(r.width * dpr);
+      canvas.height = Math.round(r.height * dpr);
+      if (gl) gl.viewport(0, 0, canvas.width, canvas.height);
+    }
+
+    function worldToScreen(wx, wy, w, h) {
+      return [(wx - cam.x) * cam.zoom + w / 2, (wy - cam.y) * cam.zoom + h / 2];
+    }
+    function screenToWorld(sx, sy, w, h) {
+      return [(sx - w / 2) / cam.zoom + cam.x, (sy - h / 2) / cam.zoom + cam.y];
+    }
+
+    function renderHUD(w, h) {
+      const parts = [];
+      for (const dc of domainCenters) {
+        const [sx, sy] = worldToScreen(dc.x, dc.y, w, h);
+        if (sx < -60 || sx > w + 60 || sy < -30 || sy > h + 30) continue;
+        parts.push(`<div class="hud-lbl hud-domain" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px">${esc(dc.label)}</div>`);
+      }
+      const candidates = [];
+      const [minX, minY] = screenToWorld(0, 0, w, h);
+      const [maxX, maxY] = screenToWorld(w, h, w, h);
+      for (let gx = Math.floor(minX / CELL); gx <= Math.floor(maxX / CELL); gx++) {
+        for (let gy = Math.floor(minY / CELL); gy <= Math.floor(maxY / CELL); gy++) {
+          const cell = grid.get(`${gx},${gy}`);
+          if (!cell) continue;
+          for (const idx of cell) candidates.push(nodeList[idx]);
+        }
+      }
+      candidates.sort((a, b) => (b.heat * 3 + b.deg) - (a.heat * 3 + a.deg));
+      const maxLabels = cam.zoom < 0.65 ? 10 : cam.zoom < 1.3 ? 28 : 48;
+      const boxes = [];
+      let shown = 0;
+      for (const n of candidates) {
+        if (shown >= maxLabels) break;
+        const [sx, sy] = worldToScreen(n.x, n.y, w, h);
+        if (sx < 30 || sx > w - 30 || sy < 24 || sy > h - 24) continue;
+        const bw = Math.min(170, n.label.length * 6.5 + 14), bh = 18;
+        const overlap = boxes.some(b => Math.abs(b.x - sx) < (b.w + bw) * 0.5 && Math.abs(b.y - sy) < bh);
+        if (overlap) continue;
+        boxes.push({ x: sx, y: sy, w: bw });
+        parts.push(`<div class="hud-lbl hud-minor" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px">${esc(n.label)}</div>`);
+        shown++;
+      }
+      hud.innerHTML = parts.join('');
+    }
+
+    function render() {
+      const r = canvas.getBoundingClientRect();
+      if (r.width < 10 || r.height < 10) return;
+      const pal = paletteRGBA();
+      const dark = isDark();
+      if (gl) {
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+        gl.useProgram(progEdge);
+        gl.uniform2f(gl.getUniformLocation(progEdge, 'u_res'), r.width, r.height);
+        gl.uniform3f(gl.getUniformLocation(progEdge, 'u_cam'), cam.x, cam.y, cam.zoom);
+        gl.uniform4fv(gl.getUniformLocation(progEdge, 'u_pal'), pal);
+        gl.bindVertexArray(vaoEdge);
+        gl.drawArraysInstanced(gl.LINES, 0, 2, edgeCount);
+
+        gl.useProgram(progNode);
+        gl.uniform2f(gl.getUniformLocation(progNode, 'u_res'), r.width, r.height);
+        gl.uniform3f(gl.getUniformLocation(progNode, 'u_cam'), cam.x, cam.y, cam.zoom);
+        gl.uniform4fv(gl.getUniformLocation(progNode, 'u_pal'), pal);
+        gl.uniform4f(gl.getUniformLocation(progNode, 'u_bg'), dark ? 0.08 : 0.98, dark ? 0.10 : 0.98, dark ? 0.13 : 0.96, 1);
+        gl.bindVertexArray(vaoNode);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, nodeList.length);
+        gl.bindVertexArray(null);
+      } else if (ctx2d) {
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx2d.clearRect(0, 0, r.width, r.height);
+        ctx2d.strokeStyle = dark ? 'rgba(150,175,200,0.18)' : 'rgba(20,30,45,0.14)';
+        ctx2d.beginPath();
+        for (let i = 0; i < edgeCount; i++) {
+          const off = i * 6;
+          const [x1, y1] = worldToScreen(edgeData[off], edgeData[off + 1], r.width, r.height);
+          const [x2, y2] = worldToScreen(edgeData[off + 2], edgeData[off + 3], r.width, r.height);
+          ctx2d.moveTo(x1, y1); ctx2d.lineTo(x2, y2);
+        }
+        ctx2d.stroke();
+        for (const n of nodeList) {
+          const [sx, sy] = worldToScreen(n.x, n.y, r.width, r.height);
+          if (sx < -20 || sx > r.width + 20 || sy < -20 || sy > r.height + 20) continue;
+          const p = n.pig * 4;
+          ctx2d.fillStyle = `rgb(${Math.round(pal[p]*255)},${Math.round(pal[p+1]*255)},${Math.round(pal[p+2]*255)})`;
+          ctx2d.beginPath();
+          ctx2d.arc(sx, sy, n.radius * Math.max(0.6, Math.min(1.4, cam.zoom)), 0, Math.PI * 2);
+          ctx2d.fill();
+        }
+      }
+      renderHUD(r.width, r.height);
+      statusEl.textContent = `${modeLabel} · ${nodeList.length} nodes · ${edgeCount} edges · ${Math.round(cam.zoom * 100)}%`;
+    }
+
+    // Pan, zoom, and O(1) spatial-hash picking
+    let drag = null, moved = false, settleT = null;
+    function markMoving() {
+      glStage.classList.add('is-moving');
+      clearTimeout(settleT);
+      settleT = setTimeout(() => { glStage.classList.remove('is-moving'); }, 80);
+    }
+    canvas.addEventListener('pointerdown', (e) => {
+      drag = { sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y };
+      moved = false;
+      glStage.classList.add('dragging');
+      canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+      if (Math.hypot(dx, dy) > 4) moved = true;
+      cam.x = drag.cx - dx / cam.zoom;
+      cam.y = drag.cy - dy / cam.zoom;
+      markMoving();
+      render();
+    });
+    canvas.addEventListener('pointerup', (e) => {
+      glStage.classList.remove('dragging');
+      if (!drag) return;
+      const wasClick = !moved;
+      drag = null;
+      if (!wasClick) return;
+      const r = canvas.getBoundingClientRect();
+      const [wx, wy] = screenToWorld(e.clientX - r.left, e.clientY - r.top, r.width, r.height);
+      const gx = Math.floor(wx / CELL), gy = Math.floor(wy / CELL);
+      let best = null, bestD = 24 / cam.zoom;
+      for (let ox = -1; ox <= 1; ox++) {
+        for (let oy = -1; oy <= 1; oy++) {
+          const cell = grid.get(`${gx + ox},${gy + oy}`);
+          if (!cell) continue;
+          for (const idx of cell) {
+            const n = nodeList[idx];
+            const d = Math.hypot(n.x - wx, n.y - wy);
+            if (d < Math.max(bestD, n.radius * 1.4)) { bestD = d; best = n; }
+          }
+        }
+      }
+      if (best) focusNode(best.id);
+    });
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const r = canvas.getBoundingClientRect();
+      const mx = e.clientX - r.left, my = e.clientY - r.top;
+      const [wx, wy] = screenToWorld(mx, my, r.width, r.height);
+      const factor = e.deltaY < 0 ? 1.14 : 0.88;
+      cam.zoom = Math.max(0.25, Math.min(3.5, cam.zoom * factor));
+      cam.x = wx - (mx - r.width / 2) / cam.zoom;
+      cam.y = wy - (my - r.height / 2) / cam.zoom;
+      markMoving();
+      render();
+    }, { passive: false });
+
+    window.addEventListener('resize', () => { resize(); render(); });
+    resize();
+    render();
+    return { resize, render, reset: () => { cam.x = 0; cam.y = 0; cam.zoom = 0.72; render(); } };
+  }
+
+  let glRenderer = null;
+
+  // ---- Domain Plates + Hotspot Ledger ----
+  function renderAtlasPlates() {
+    const domains = [...domainMap.values()].sort((a, b) => (b.tables.length + b.features.length) - (a.tables.length + a.features.length));
+    const platesHTML = domains.map(d => {
+      const chips = [
+        ...d.tables.slice(0, 12).map(t => `<button type="button" class="entity-chip" data-focus="${esc(t.id)}"><i class="dot dot-t"></i>${esc(t.label)}${t.raw.guarded?.length ? ' ⛨' : ''}</button>`),
+        ...d.features.slice(0, 8).map(f => `<button type="button" class="entity-chip" data-focus="${esc(f.id)}"><i class="dot ${f.raw.guard || f.raw.kind === 'saga' ? 'dot-g' : 'dot-f'}"></i>${esc(f.label)}</button>`),
+        ...d.others.slice(0, 8).map(o => `<button type="button" class="entity-chip" data-focus="${esc(o.id)}"><i class="dot ${o.nodeKind === 'service' ? 'dot-s' : 'dot-k'}"></i>${esc(o.label)}</button>`),
+      ].join('');
+      const more = Math.max(0, d.tables.length - 12) + Math.max(0, d.features.length - 8);
+      return `<article class="plate">
+        <div class="plate-head"><strong>${esc(d.id)}</strong><span class="plate-meta">${d.tables.length}T · ${d.features.length}F${d.others.length ? ` · ${d.others.length}A` : ''}</span></div>
+        <div class="plate-body">${chips}${more > 0 ? `<span class="pill">+${more} more (⌘K)</span>` : ''}</div>
+      </article>`;
+    }).join('');
+
+    const hotTables = [...(DATA.tables || [])].sort((a, b) => (b.heat || 0) - (a.heat || 0)).slice(0, 8);
+    const hotHTML = hotTables.map(t => `<div class="hotspot-row" data-focus="${esc(t.id)}">
+      <span class="mono"><strong>${esc(t.name)}</strong> <span style="color:var(--muted)">${t.writers || 0}W / ${t.readers || 0}R</span></span>
+      <span class="pill ${t.heat >= 25 ? 'write' : t.heat > 0 ? 'guard' : ''}">HEAT ${t.heat || 0}</span>
+    </div>`).join('');
+
+    const topFindings = (DATA.findings || []).slice(0, 6).map(f => `<div class="hotspot-row" data-focus="${esc(f.targets?.[0] || '')}">
+      <span><span class="pill sev-${esc(f.severity)}">${esc(f.severity)}</span> ${esc(f.title)}</span>
+    </div>`).join('') || '<div class="hotspot-row"><span class="muted">Zero structural anomalies detected.</span></div>';
+
+    atlasGrid.innerHTML = `<div class="plates-grid">${platesHTML}</div>
+      <div class="side-stack">
+        <div class="panel-box"><div class="panel-head"><span>Contention Hotspots</span><span>Top 8</span></div>${hotHTML}</div>
+        <div class="panel-box"><div class="panel-head"><span>Static Forensic Findings</span><span>${(DATA.findings || []).length} total</span></div>${topFindings}</div>
+      </div>`;
+    atlasGrid.querySelectorAll('[data-focus]').forEach(el => el.addEventListener('click', () => {
+      if (el.dataset.focus) focusNode(el.dataset.focus);
+    }));
+  }
+
+  // ---- LENS 1: Deterministic 5-Column Semantic-Lane Blast-Radius SVG ----
+  const dagViewport = document.getElementById('dag-viewport');
+  const dagSvg = document.getElementById('dag-svg');
+  const dagCam = { tx: 460, ty: 320, k: 1 };
+
+  function edgeStyle(ed) {
+    if (ed.kind === 'guard') return { color: 'var(--guard)', dash: '6 3', w: 1.8, marker: 'url(#m-guard)', tag: 'GUARD' };
+    if (ed.kind === 'service') return { color: 'var(--ext)', dash: '3 3', w: 1.6, marker: 'url(#m-ext)', tag: 'OUTSIDE-TX' };
+    if (ed.kind === 'publish' || ed.kind === 'sink' || ed.kind === 'consume' || ed.kind === 'project' || ed.kind === 'flow_event')
+      return { color: 'var(--async)', dash: '8 3 2 3', w: 1.5, marker: 'url(#m-async)', tag: ed.kind.toUpperCase() };
+    if (ed.kind === 'fk') return { color: 'var(--rule-strong)', dash: '', w: 1.25, marker: 'url(#m-fk)', tag: 'FK' };
+    const ops = ed.ops || [];
+    if (ops.some(o => o === 'replace' || o === 'lock' || o === 'delete' || o.startsWith('write')))
+      return { color: 'var(--write)', dash: '', w: ops.includes('lock') || ops.includes('replace') ? 2.1 : 1.6, marker: 'url(#m-write)', tag: ops.join(',') };
+    return { color: 'var(--read)', dash: '', w: 1.25, marker: 'url(#m-read)', tag: ops.join(',') || 'READ' };
+  }
+
+  function renderBlastDAG(focalId) {
+    const F = nodes.get(focalId);
+    if (!F) return;
+    const colMap = new Map([[focalId, 0]]);
+    const localEdges = [];
+    const seenEdge = new Set();
+    const pushEdge = (ed) => {
+      const k = ed.from + '->' + ed.to + ':' + ed.kind;
+      if (!seenEdge.has(k)) { seenEdge.add(k); localEdges.push(ed); }
+    };
+
+    // 1-hop neighbors
+    const n1 = new Set();
+    for (const ed of inEdges.get(focalId) || []) {
+      if (ed.from === focalId) continue;
+      n1.add(ed.from); pushEdge(ed);
+      const isWrite = ed.kind === 'guard' || (ed.ops && ed.ops.some(o => o !== 'read'));
+      if (!colMap.has(ed.from)) colMap.set(ed.from, (F.nodeKind === 'table' && !isWrite && ed.kind === 'table') ? 1 : -1);
+    }
+    for (const ed of outEdges.get(focalId) || []) {
+      if (ed.to === focalId) continue;
+      n1.add(ed.to); pushEdge(ed);
+      if (!colMap.has(ed.to)) colMap.set(ed.to, 1);
+    }
+
+    // 2-hop neighbors
+    if (state.hops === 2) {
+      for (const nid of [...n1]) {
+        const side = colMap.get(nid) < 0 ? -2 : 2;
+        for (const ed of [...(inEdges.get(nid) || []), ...(outEdges.get(nid) || [])]) {
+          const other = ed.from === nid ? ed.to : ed.from;
+          if (other === focalId || n1.has(other)) continue;
+          if (!colMap.has(other)) colMap.set(other, side);
+          pushEdge(ed);
+        }
+      }
+    }
+
+    const cols = { '-2': [], '-1': [], '0': [focalId], '1': [], '2': [] };
+    for (const [id, c] of colMap.entries()) {
+      if (c !== 0) cols[String(c)].push(id);
+    }
+    for (const k of ['-2', '-1', '1', '2']) {
+      cols[k].sort((a, b) => a.localeCompare(b));
+      if (cols[k].length > 14) cols[k] = cols[k].slice(0, 14); // keep readable without visual spaghetti
+    }
+    const kept = new Set(Object.values(cols).flat());
+
+    const W = { 0: 264, 1: 220, 2: 196 };
+    const H = { 0: 96, 1: 44, 2: 36 };
+    const COL_X = { '-2': -620, '-1': -335, '0': 0, '1': 335, '2': 620 };
+    const pos = new Map();
+
+    // Place Col 0, -1, +1
+    pos.set(focalId, { x: 0, y: -H[0] / 2, w: W[0], h: H[0], col: 0 });
+    for (const c of [-1, 1]) {
+      const list = cols[String(c)];
+      const totalH = list.length * (H[1] + 10) - 10;
+      list.forEach((id, i) => {
+        pos.set(id, { x: COL_X[String(c)], y: -totalH / 2 + i * (H[1] + 10), w: W[1], h: H[1], col: c });
+      });
+    }
+    // Barycenter placement for Col -2, +2
+    for (const c of [-2, 2]) {
+      const list = cols[String(c)];
+      const bary = new Map();
+      for (const id of list) {
+        const ys = localEdges
+          .filter(e => (e.from === id && pos.has(e.to)) || (e.to === id && pos.has(e.from)))
+          .map(e => pos.get(e.from === id ? e.to : e.from).y);
+        bary.set(id, ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : 0);
+      }
+      list.sort((a, b) => (bary.get(a) - bary.get(b)) || a.localeCompare(b));
+      const totalH = list.length * (H[2] + 8) - 8;
+      list.forEach((id, i) => {
+        pos.set(id, { x: COL_X[String(c)], y: -totalH / 2 + i * (H[2] + 8), w: W[2], h: H[2], col: c });
+      });
+    }
+
+    // Build SVG edges & nodes
+    const svgEdges = [];
+    for (const ed of localEdges) {
+      if (!kept.has(ed.from) || !kept.has(ed.to)) continue;
+      const a = pos.get(ed.from), b = pos.get(ed.to);
+      if (!a || !b) continue;
+      const leftToRight = a.x <= b.x;
+      const x1 = leftToRight ? a.x + a.w / 2 : a.x - a.w / 2;
+      const x2 = leftToRight ? b.x - b.w / 2 : b.x + b.w / 2;
+      const y1 = a.y + a.h / 2;
+      const y2 = b.y + b.h / 2;
+      const dx = (x2 - x1) * 0.46;
+      const st = edgeStyle(ed);
+      const isHi = !state.selectedId || state.selectedId === focalId || ed.from === state.selectedId || ed.to === state.selectedId;
+      svgEdges.push(`<path class="dag-edge${isHi ? '' : ' dim'}" d="M${x1} ${y1} C${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}" stroke="${st.color}" stroke-width="${st.w}" ${st.dash ? `stroke-dasharray="${st.dash}"` : ''} marker-end="${st.marker}"/>`);
+      if (isHi && st.tag && (ed.from === focalId || ed.to === focalId)) {
+        const mx = (x1 + x2) / 2, my = (y1 + y2) / 2 - 4;
+        svgEdges.push(`<text class="edge-lbl" x="${mx}" y="${my}" text-anchor="middle" font-family="var(--mono)" font-size="9" fill="${st.color}">${esc(st.tag.slice(0, 18))}</text>`);
+      }
+    }
+
+    const svgNodes = [];
+    for (const id of kept) {
+      const n = nodes.get(id), p = pos.get(id);
+      const kindTag = n.nodeKind === 'table' ? (n.raw.rls ? 'TABLE · RLS' : 'TABLE · ' + (n.raw.scope || '').toUpperCase()) :
+        n.nodeKind === 'feature' ? `${(n.raw.kind || 'http').toUpperCase()}${n.raw.work ? ' · ' + n.raw.work.toUpperCase() : ''}` : n.nodeKind.toUpperCase();
+      const sub = n.nodeKind === 'table' ? `${(n.raw.columns || []).length} cols · ${n.raw.writers || 0}W/${n.raw.readers || 0}R${n.raw.guarded?.length ? ' · GUARDED' : ''}` :
+        n.nodeKind === 'feature' ? (n.raw.endpoints?.[0] ? `${n.raw.endpoints[0].method} ${n.raw.endpoints[0].path}` : (n.raw.topic || n.raw.scope)) : (n.raw.type || n.raw.protocol || '');
+      const cls = `dag-node${id === focalId ? ' focal' : ''}${id === state.selectedId ? ' selected' : ''}`;
+      svgNodes.push(`<g class="${cls}" data-nid="${esc(id)}" transform="translate(${p.x - p.w / 2},${p.y})">
+        <rect class="box" width="${p.w}" height="${p.h}" rx="2"/>
+        <text x="10" y="16" font-family="var(--mono)" font-size="9" fill="var(--muted)">${esc(kindTag)}</text>
+        <text x="10" y="${p.col === 0 ? 38 : 31}" font-family="var(--mono)" font-weight="700" font-size="${p.col === 0 ? 13 : 11}" fill="var(--ink)">${esc(n.label.length > 28 ? n.label.slice(0, 27) + '…' : n.label)}</text>
+        ${p.col === 0 ? `<text x="10" y="58" font-family="var(--mono)" font-size="10" fill="var(--muted)">${esc(sub.slice(0, 38))}</text>` : ''}
+        ${p.col === 0 && n.nodeKind === 'table' ? `<text x="10" y="78" font-family="var(--mono)" font-size="9.5" fill="var(--async)">Click satellite to inspect · Double-click to pivot</text>` : ''}
+        ${p.col === 0 && n.nodeKind === 'feature' ? `<text x="10" y="78" font-family="var(--mono)" font-size="9.5" fill="var(--async)">${esc((n.raw.invariants || []).slice(0, 4).join(' · ') || 'tenant-scoped')}</text>` : ''}
+      </g>`);
+    }
+
+    dagViewport.innerHTML = svgEdges.join('') + svgNodes.join('');
+    fitDAG();
+    dagViewport.querySelectorAll('.dag-node').forEach(g => {
+      g.addEventListener('click', (e) => {
+        e.stopPropagation();
+        state.selectedId = g.dataset.nid;
+        renderBlastDAG(focalId);
+        renderInspector(g.dataset.nid);
+      });
+      g.addEventListener('dblclick', (e) => {
+        e.stopPropagation();
+        focusNode(g.dataset.nid);
+      });
+    });
+  }
+
+  function applyDagTransform() {
+    dagViewport.setAttribute('transform', `translate(${dagCam.tx.toFixed(1)},${dagCam.ty.toFixed(1)}) scale(${dagCam.k.toFixed(3)})`);
+  }
+  function fitDAG() {
+    const r = dagSvg.getBoundingClientRect();
+    if (r.width < 20 || r.height < 20) return;
+    try {
+      const bb = dagViewport.getBBox();
+      if (bb.width < 1 || bb.height < 1) return;
+      const pad = 48;
+      dagCam.k = Math.min(1.25, Math.max(0.35, Math.min((r.width - pad * 2) / bb.width, (r.height - pad * 2) / bb.height)));
+      dagCam.tx = r.width / 2 - (bb.x + bb.width / 2) * dagCam.k;
+      dagCam.ty = r.height / 2 - (bb.y + bb.height / 2) * dagCam.k;
+      applyDagTransform();
+    } catch {}
+  }
+  document.getElementById('l1-fit').addEventListener('click', fitDAG);
+
+  let dagDrag = null;
+  dagSvg.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.dag-node')) return;
+    dagDrag = { x: e.clientX, y: e.clientY, tx: dagCam.tx, ty: dagCam.ty };
+    dagStage.classList.add('dragging', 'is-moving');
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!dagDrag) return;
+    dagCam.tx = dagDrag.tx + (e.clientX - dagDrag.x);
+    dagCam.ty = dagDrag.ty + (e.clientY - dagDrag.y);
+    applyDagTransform();
+  });
+  window.addEventListener('pointerup', () => {
+    if (!dagDrag) return;
+    dagDrag = null;
+    dagStage.classList.remove('dragging', 'is-moving');
+  });
+  dagSvg.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const r = dagSvg.getBoundingClientRect();
+    const mx = e.clientX - r.left, my = e.clientY - r.top;
+    const f = e.deltaY < 0 ? 1.12 : 0.89;
+    const nk = Math.max(0.28, Math.min(2.4, dagCam.k * f));
+    dagCam.tx = mx - (mx - dagCam.tx) * (nk / dagCam.k);
+    dagCam.ty = my - (my - dagCam.ty) * (nk / dagCam.k);
+    dagCam.k = nk;
+    applyDagTransform();
+  }, { passive: false });
+
+  // ---- Right Inspector Drawer ----
+  function renderInspector(id) {
+    const n = nodes.get(id);
+    if (!n) { l1Body.classList.remove('with-inspector'); return; }
+    l1Body.classList.add('with-inspector');
+    const el = document.getElementById('l1-inspector');
+    const ins = inEdges.get(id) || [], outs = outEdges.get(id) || [];
+
+    let metaHTML = '', actionsHTML = '';
+    if (n.nodeKind === 'table') {
+      const t = n.raw;
+      metaHTML = `<dl class="insp-kv">
+        <dt>Kind</dt><dd>${esc(t.kind)} (${esc(t.scope)})</dd>
+        <dt>FORCE RLS</dt><dd>${t.rls ? 'YES (verified)' : 'NO'}</dd>
+        <dt>Heat Score</dt><dd>${t.heat || 0} (${t.writers || 0}W / ${t.readers || 0}R)</dd>
+        <dt>Guarded</dt><dd>${(t.guarded || []).join(', ') || 'none'}</dd>
+        <dt>Fingerprint</dt><dd>${esc(t.fingerprint || '')}</dd>
+        ${t.file ? `<dt>Source</dt><dd>${sourceLinkHtml(t.file, t.line, t.file + (t.line > 0 ? ':' + t.line : ''))}</dd>` : ''}
+      </dl>`;
+      actionsHTML = `<div class="subbar-group" style="margin-top:10px">
+        <button type="button" class="btn" id="insp-recenter">Pivot Focus</button>
+        <button type="button" class="btn" id="insp-open-schema">Schema Atlas →</button>
+        <button type="button" class="btn btn-subtle" id="insp-filter-oa">OpenAPI Ops →</button>
+      </div>`;
+    } else if (n.nodeKind === 'feature') {
+      const f = n.raw;
+      metaHTML = `<dl class="insp-kv">
+        <dt>Kind / Work</dt><dd>${esc(f.kind)} ${f.work ? '/ ' + esc(f.work) : ''}</dd>
+        <dt>Tenancy</dt><dd>${esc(f.scope)} (${esc(f.auth || 'bearer')})</dd>
+        <dt>Isolation</dt><dd>${esc(f.isolation || 'read_committed')}</dd>
+        <dt>Source</dt><dd>${sourceLinkHtml(f.file, 0, f.file || '')}<br>${f.file ? sourceLinkHtml(f.file.replace(/contracts\.go$/, 'feature.json'), 0, 'feature.json') : ''}</dd>
+        <dt>Invariants</dt><dd>${(f.invariants || []).join(', ') || 'standard'}</dd>
+      </dl>`;
+      actionsHTML = `<div class="subbar-group" style="margin-top:10px">
+        <button type="button" class="btn" id="insp-recenter">Pivot Focus</button>
+        <button type="button" class="btn active" id="insp-trace">Simulate Trace →</button>
+        ${f.endpoints?.length ? '<button type="button" class="btn btn-subtle" id="insp-oa">OpenAPI →</button>' : ''}
+      </div>`;
+    } else {
+      metaHTML = `<dl class="insp-kv"><dt>Type</dt><dd>${esc(n.nodeKind)}</dd><dt>Name</dt><dd>${esc(n.label)}</dd></dl>`;
+      actionsHTML = `<div class="subbar-group" style="margin-top:10px"><button type="button" class="btn" id="insp-recenter">Pivot Focus</button></div>`;
+    }
+
+    const edgeItem = (ed, targetId) => {
+      const tn = nodes.get(targetId);
+      const via = ed.via?.length ? ` via ${ed.via[0]}` : '';
+      return `<li data-jump="${esc(targetId)}"><span>${esc(tn ? tn.label : targetId)}<small style="color:var(--muted)">${esc(via)}</small></span><span class="pill">${esc((ed.ops && ed.ops.join(',')) || ed.kind)}</span></li>`;
+    };
+
+    el.innerHTML = `
+      <div class="insp-sec">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <span class="pill async">${esc(n.nodeKind)}</span>
+          <button type="button" class="btn btn-subtle" id="insp-close">×</button>
+        </div>
+        <h3>${esc(n.label)}</h3>
+        ${metaHTML}${actionsHTML}
+      </div>
+      <div class="insp-sec"><h4>Inbound (${ins.length})</h4><ul class="insp-list">${ins.slice(0, 20).map(e => edgeItem(e, e.from)).join('') || '<li style="cursor:default;color:var(--muted)">None</li>'}</ul></div>
+      <div class="insp-sec"><h4>Outbound (${outs.length})</h4><ul class="insp-list">${outs.slice(0, 20).map(e => edgeItem(e, e.to)).join('') || '<li style="cursor:default;color:var(--muted)">None</li>'}</ul></div>`;
+
+    document.getElementById('insp-close').addEventListener('click', () => l1Body.classList.remove('with-inspector'));
+    document.getElementById('insp-recenter')?.addEventListener('click', () => focusNode(id));
+    document.getElementById('insp-open-schema')?.addEventListener('click', () => { state.schemaId = id; setLens('schema'); });
+    document.getElementById('insp-filter-oa')?.addEventListener('click', () => { state.oaTableFilter = id; setLens('openapi'); });
+    document.getElementById('insp-trace')?.addEventListener('click', () => { state.traceFeatId = id; setLens('trace'); });
+    document.getElementById('insp-oa')?.addEventListener('click', () => {
+      const f = featById.get(id);
+      if (f?.endpoints?.[0]) state.oaKey = f.endpoints[0].method + ' ' + f.endpoints[0].path;
+      setLens('openapi');
+    });
+    el.querySelectorAll('[data-jump]').forEach(li => li.addEventListener('click', () => focusNode(li.dataset.jump)));
+  }
+
+  // ---- LENS 2: Schema & RLS Atlas ----
+  document.querySelectorAll('[data-sf]').forEach(b => b.addEventListener('click', () => {
+    state.schemaFilter = b.dataset.sf;
+    document.querySelectorAll('[data-sf]').forEach(x => x.classList.toggle('active', x.dataset.sf === state.schemaFilter));
+    renderSchema();
+  }));
+  document.getElementById('schema-search').addEventListener('input', renderSchema);
+
+  function renderSchema() {
+    const q = document.getElementById('schema-search').value.trim().toLowerCase();
+    const list = (DATA.tables || []).filter(t => {
+      if (state.schemaFilter === 'rls' && !t.rls) return false;
+      if (state.schemaFilter === 'shared' && t.scope !== 'shared') return false;
+      if (state.schemaFilter === 'guarded' && !(t.guarded && t.guarded.length)) return false;
+      if (state.schemaFilter === 'postgis' && !t.postgis) return false;
+      if (state.schemaFilter === 'hot' && !(t.heat >= 15)) return false;
+      if (!q) return true;
+      return t.name.toLowerCase().includes(q) || (t.columns || []).some(c => c.name.toLowerCase().includes(q));
+    });
+    document.getElementById('schema-summary').textContent = `${list.length} / ${(DATA.tables || []).length} tables`;
+
+    const listEl = document.getElementById('schema-list');
+    listEl.innerHTML = list.map(t => `<button type="button" class="list-item${t.id === state.schemaId ? ' active' : ''}" data-tid="${esc(t.id)}">
+      <span class="mono" style="font-size:12px">${esc(t.name)}</span>
+      <span>${t.rls ? '<span class="pill ok">RLS</span>' : `<span class="pill">${esc(t.scope)}</span>`}${t.guarded?.length ? ' <span class="pill guard">⛨</span>' : ''}</span>
+    </button>`).join('');
+    listEl.querySelectorAll('[data-tid]').forEach(b => b.addEventListener('click', () => {
+      state.schemaId = b.dataset.tid;
+      renderSchema();
+    }));
+
+    const t = tableById.get(state.schemaId) || list[0];
+    const detEl = document.getElementById('schema-detail');
+    const tchEl = document.getElementById('schema-touchers');
+    if (!t) { detEl.innerHTML = '<p class="muted">No tables match filter.</p>'; tchEl.innerHTML = ''; return; }
+
+    const parents = (t.fks || []).map(fk => `<li data-st="${esc('t:' + fk.to)}"><span>${esc(fk.cols.join(','))} → <strong>${esc(fk.to)}</strong></span><span class="pill ${fk.onDelete === 'CASCADE' ? 'write' : ''}">${esc(fk.onDelete || 'FK')}${fk.deferrable ? ' DEF' : ''}</span></li>`).join('');
+    const children = (DATA.tables || []).flatMap(other => (other.fks || []).filter(fk => fk.to === t.name).map(fk => ({ from: other.name, fk })))
+      .map(x => `<li data-st="${esc('t:' + x.from)}"><span><strong>${esc(x.from)}</strong>.${esc(x.fk.cols.join(','))}</span><span class="pill">${esc(x.fk.onDelete || 'FK')}</span></li>`).join('');
+
+    detEl.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px;flex-wrap:wrap">
+        <div>
+          <h2 class="mono" style="margin:0 0 6px;font-size:20px">${esc(t.name)}</h2>
+          ${t.file ? `<div class="mono" style="margin-bottom:6px">${sourceLinkHtml(t.file, t.line, t.file + (t.line > 0 ? ':' + t.line : ''))}</div>` : ''}
+          <div class="subbar-group">
+            <span class="pill ${t.rls ? 'ok' : 'guard'}">${t.rls ? 'FORCE RLS' : esc(t.scope)}</span>
+            <span class="pill">${esc(t.kind)}</span>
+            ${t.postgis ? '<span class="pill ext">PostGIS GiST</span>' : ''}
+            ${t.guarded?.length ? `<span class="pill guard">Guarded: ${esc(t.guarded.join(', '))}</span>` : ''}
+            ${t.cyclicFK ? '<span class="pill write">Cyclic Deferrable FK</span>' : ''}
+            <span class="pill ${t.heat >= 25 ? 'write' : ''}">Heat ${t.heat || 0}</span>
+          </div>
+        </div>
+        <button type="button" class="btn" id="schema-to-blast">Open Blast-Radius →</button>
+      </div>
+      <table class="data-tbl">
+        <thead><tr><th>Column</th><th>PostgreSQL 17 Type</th><th>Constraints &amp; Guards</th></tr></thead>
+        <tbody>${(t.columns || []).map(c => `<tr>
+          <td class="mono"><strong>${esc(c.name)}</strong></td>
+          <td class="mono">${esc(c.type)}</td>
+          <td>${c.pk ? '<span class="pill read">PK</span> ' : ''}${c.notNull ? '<span class="pill">NN</span> ' : ''}${c.fk ? `<span class="pill">FK → ${esc(c.fk)}</span> ` : ''}${c.guarded ? '<span class="pill guard">GUARDED</span> ' : ''}${c.spatial ? `<span class="pill ext">GiST SRID:${c.srid || 4326}</span> ` : ''}${c.default ? `<code style="font-size:10.5px">DEFAULT ${esc(c.default)}</code>` : ''}</td>
+        </tr>`).join('') || '<tr><td colspan="3" class="muted">Document / runtime table (schema-less JSONB payload)</td></tr>'}</tbody>
+      </table>
+      ${(t.indexes || []).length ? `<h4 class="mono" style="margin:16px 0 6px;font-size:11px;color:var(--muted)">INDEXES (${t.indexes.length})</h4>
+        <table class="data-tbl"><thead><tr><th>Name</th><th>Columns</th><th>Flags</th></tr></thead>
+        <tbody>${t.indexes.map(ix => `<tr><td class="mono">${esc(ix.name)}</td><td class="mono">${esc((ix.cols || []).join(', '))}</td><td>${ix.unique ? '<span class="pill ok">UNIQUE</span> ' : ''}${ix.method ? `<span class="pill">${esc(ix.method)}</span> ` : ''}${ix.partial ? '<span class="pill guard">PARTIAL</span>' : ''}</td></tr>`).join('')}</tbody></table>` : ''}
+      <div class="fk-strip">
+        <div class="panel-box"><div class="panel-head"><span>Parent FKs (${(t.fks || []).length})</span></div><ul class="insp-list" style="padding:8px">${parents || '<li style="cursor:default;color:var(--muted)">None</li>'}</ul></div>
+        <div class="panel-box"><div class="panel-head"><span>Referenced By</span></div><ul class="insp-list" style="padding:8px">${children || '<li style="cursor:default;color:var(--muted)">None</li>'}</ul></div>
+      </div>`;
+    document.getElementById('schema-to-blast').addEventListener('click', () => focusNode(t.id));
+    detEl.querySelectorAll('[data-st]').forEach(li => li.addEventListener('click', () => {
+      if (tableById.has(li.dataset.st)) { state.schemaId = li.dataset.st; renderSchema(); }
+    }));
+
+    const touchers = (inEdges.get(t.id) || []).filter(e => e.kind === 'table' || e.kind === 'guard');
+    const writers = touchers.filter(e => e.kind === 'guard' || (e.ops || []).some(o => o !== 'read'));
+    const readers = touchers.filter(e => e.kind === 'table' && (e.ops || []).every(o => o === 'read'));
+    const renderTouch = (arr) => arr.map(e => {
+      const f = featById.get(e.from);
+      return `<li data-tf="${esc(e.from)}"><span>${esc(f ? f.name : e.from)}${e.via?.length ? `<small style="color:var(--muted)"> via ${esc(e.via[0])}</small>` : ''}</span><span class="pill ${e.kind === 'guard' ? 'guard' : 'write'}">${esc((e.ops || [e.kind]).join(','))}</span></li>`;
+    }).join('') || '<li style="cursor:default;color:var(--muted)">None</li>';
+
+    tchEl.innerHTML = `
+      <div class="insp-sec"><h4>Writers / Guards / Locks (${writers.length})</h4><ul class="insp-list">${renderTouch(writers)}</ul></div>
+      <div class="insp-sec"><h4>Read-Only Features (${readers.length})</h4><ul class="insp-list">${renderTouch(readers)}</ul></div>`;
+    tchEl.querySelectorAll('[data-tf]').forEach(li => li.addEventListener('click', () => focusNode(li.dataset.tf)));
+  }
+
+  // ---- LENS 3: Contention Heatmap & Forensic Findings ----
+  document.getElementById('c-only-hot').addEventListener('click', () => {
+    state.contentionOnlyHot = true;
+    document.getElementById('c-only-hot').classList.add('active');
+    document.getElementById('c-all-tables').classList.remove('active');
+    renderContention();
+  });
+  document.getElementById('c-all-tables').addEventListener('click', () => {
+    state.contentionOnlyHot = false;
+    document.getElementById('c-all-tables').classList.add('active');
+    document.getElementById('c-only-hot').classList.remove('active');
+    renderContention();
+  });
+  document.querySelectorAll('[data-sev]').forEach(b => b.addEventListener('click', () => {
+    state.findingSev = b.dataset.sev;
+    document.querySelectorAll('[data-sev]').forEach(x => x.classList.toggle('active', x.dataset.sev === state.findingSev));
+    renderContention();
+  }));
+
+  function renderContention() {
+    const tables = [...(DATA.tables || [])]
+      .filter(t => !state.contentionOnlyHot || (t.heat || 0) > 0)
+      .sort((a, b) => (b.heat || 0) - (a.heat || 0) || a.name.localeCompare(b.name));
+    const cell = (v) => `<td class="heat-cell ${!v ? 'heat-0' : v >= 2 ? 'heat-2' : 'heat-1'}">${v || '·'}</td>`;
+
+    document.getElementById('contention-matrix').innerHTML = `
+      <table class="data-tbl">
+        <thead><tr><th>Table</th><th>Heat</th><th>SER</th><th>LOCK</th><th>MERGE</th><th>OCC</th><th>FANOUT</th><th>GUARD</th><th>EXT-TX</th></tr></thead>
+        <tbody>${tables.map(t => {
+          const h = t.hazards || {};
+          return `<tr data-ht="${esc(t.id)}" style="cursor:pointer">
+            <td class="mono"><strong>${esc(t.name)}</strong> ${t.scope === 'shared' ? '<span class="pill guard">SHARED</span>' : ''}</td>
+            <td class="mono"><strong>${t.heat || 0}</strong></td>
+            ${cell(h.serializable)}${cell(h.lock)}${cell(h.replace)}${cell(h.occ)}${cell(h.fanout)}${cell(h.guard)}${cell(h.outsideTx)}
+          </tr>`;
+        }).join('') || '<tr><td colspan="9" class="muted">No contention hotspots found.</td></tr>'}</tbody>
+      </table>`;
+    document.querySelectorAll('[data-ht]').forEach(tr => tr.addEventListener('click', () => focusNode(tr.dataset.ht)));
+
+    const findings = (DATA.findings || []).filter(f => state.findingSev === 'ALL' || f.severity === state.findingSev);
+    document.getElementById('findings-list').innerHTML = `
+      <div class="panel-head"><span>Static Forensic Findings</span><span>${findings.length} shown</span></div>
+      ${findings.map(f => `<div class="finding-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px">
+          <span class="pill sev-${esc(f.severity)}">${esc(f.severity)} · ${esc(f.code)}</span>
+          ${f.targets?.[0] ? `<button type="button" class="btn btn-subtle" data-ft="${esc(f.targets[0])}">Inspect →</button>` : ''}
+        </div>
+        <div style="font-weight:700;font-size:13px;margin-bottom:3px">${esc(f.title)}</div>
+        <div style="font-size:12px;color:var(--muted)">${esc(f.detail)}</div>
+      </div>`).join('') || '<div class="finding-card muted">No findings in this severity tier.</div>'}`;
+    document.querySelectorAll('[data-ft]').forEach(b => b.addEventListener('click', () => focusNode(b.dataset.ft)));
+  }
+
+  // ---- LENS 4: Embedded OpenAPI 3.1 Explorer ----
+  document.getElementById('oa-search').addEventListener('input', renderOpenAPI);
+  document.getElementById('oa-clear-filter').addEventListener('click', () => { state.oaTableFilter = null; renderOpenAPI(); });
+  document.getElementById('oa-download').addEventListener('click', () => {
+    const paths = {};
+    for (const item of allEndpoints) {
+      if (!paths[item.ep.path]) paths[item.ep.path] = {};
+      paths[item.ep.path][item.ep.method.toLowerCase()] = {
+        operationId: item.feature.name + (item.ep.role ? '-' + item.ep.role : ''),
+        parameters: item.ep.params || [],
+        responses: { [String(item.ep.status || 200)]: { description: 'Success', content: item.ep.res ? { [item.ep.respMedia || 'application/json']: { schema: item.ep.res } } : undefined } },
+      };
+    }
+    const spec = { openapi: '3.1.0', info: { title: DATA.service, version: 'generated' }, paths, components: { schemas: DATA.schemas || {} } };
+    const blob = new Blob([JSON.stringify(spec, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'openapi.json'; a.click();
+  });
+
+  function resolveSchema(s, seen = new Set()) {
+    if (!s) return null;
+    if (s.$ref) {
+      const name = s.$ref.replace('#/components/schemas/', '');
+      if (seen.has(name)) return { type: 'object', description: '↻ Recursive ' + name };
+      const next = new Set(seen); next.add(name);
+      return resolveSchema((DATA.schemas || {})[name], next);
+    }
+    return s;
+  }
+
+  function renderSchemaTree(s, label = 'root', depth = 0) {
+    if (!s || depth > 5) return `<div class="schema-leaf">${esc(label)}: <span class="muted">any</span></div>`;
+    const r = resolveSchema(s);
+    if (!r) return `<div class="schema-leaf">${esc(label)}: <span class="muted">any</span></div>`;
+    if (r.type === 'object' && r.properties && Object.keys(r.properties).length) {
+      const req = new Set(r.required || []);
+      const kids = Object.entries(r.properties).map(([k, v]) => renderSchemaTree(v, k + (req.has(k) ? '*' : ''), depth + 1)).join('');
+      return `<details ${depth < 1 ? 'open' : ''}><summary>${esc(label)} <span class="muted">{${Object.keys(r.properties).length}}</span></summary>${kids}</details>`;
+    }
+    if (r.type === 'array' && r.items) {
+      return `<details><summary>${esc(label)} <span class="muted">array[]</span></summary>${renderSchemaTree(r.items, 'item', depth + 1)}</details>`;
+    }
+    const typ = Array.isArray(r.type) ? r.type.join('|') : (r.type || 'any');
+    return `<div class="schema-leaf"><strong>${esc(label)}</strong>: <span style="color:var(--async)">${esc(typ)}</span>${r.format ? ` <span class="muted">(${esc(r.format)})</span>` : ''}</div>`;
+  }
+
+  function synthExample(s, depth = 0) {
+    if (!s || depth > 4) return {};
+    const r = resolveSchema(s);
+    if (!r) return null;
+    if (r.type === 'object' && r.properties) {
+      const out = {};
+      for (const [k, v] of Object.entries(r.properties)) out[k] = synthExample(v, depth + 1);
+      return out;
+    }
+    if (r.type === 'array') return [synthExample(r.items, depth + 1)];
+    const t = Array.isArray(r.type) ? r.type[0] : r.type;
+    if (t === 'integer') return 1;
+    if (t === 'number') return 10.5;
+    if (t === 'boolean') return true;
+    if (r.format === 'date-time') return '2026-01-15T10:00:00Z';
+    if (r.format === 'date') return '2026-01-15';
+    return 'example';
+  }
+
+  function renderOpenAPI() {
+    const q = document.getElementById('oa-search').value.trim().toLowerCase();
+    const clearBtn = document.getElementById('oa-clear-filter');
+    clearBtn.hidden = !state.oaTableFilter;
+    let allowedFeats = null;
+    if (state.oaTableFilter) {
+      allowedFeats = new Set((inEdges.get(state.oaTableFilter) || []).map(e => e.from));
+      clearBtn.textContent = `Table: ${tableById.get(state.oaTableFilter)?.name || state.oaTableFilter} ×`;
+    }
+    const items = allEndpoints.filter(({ feature, ep, key }) => {
+      if (allowedFeats && !allowedFeats.has(feature.id)) return false;
+      if (!q) return true;
+      return key.toLowerCase().includes(q) || feature.name.toLowerCase().includes(q);
+    });
+    document.getElementById('oa-stats').textContent = `OpenAPI 3.1 · ${items.length} / ${allEndpoints.length} routes · ${Object.keys(DATA.schemas || {}).length} schemas`;
+
+    const listEl = document.getElementById('oa-list');
+    listEl.innerHTML = items.map(({ ep, key }) => `<button type="button" class="list-item${key === state.oaKey ? ' active' : ''}" data-oak="${esc(key)}">
+      <span class="mono" style="font-size:11.2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><span class="method m-${esc(ep.method)}">${esc(ep.method)}</span> ${esc(ep.path)}</span>
+    </button>`).join('');
+    listEl.querySelectorAll('[data-oak]').forEach(b => b.addEventListener('click', () => { state.oaKey = b.dataset.oak; renderOpenAPI(); }));
+
+    const cur = items.find(x => x.key === state.oaKey) || items[0];
+    const det = document.getElementById('oa-detail');
+    const wb = document.getElementById('oa-workbench');
+    if (!cur) { det.innerHTML = '<p class="muted">No matching operations.</p>'; wb.innerHTML = ''; return; }
+    const { feature: f, ep } = cur;
+    const touchedTables = (outEdges.get(f.id) || []).filter(e => e.kind === 'table' || e.kind === 'guard');
+
+    det.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:12px;flex-wrap:wrap">
+        <div>
+          <div style="margin-bottom:6px"><span class="method m-${esc(ep.method)}">${esc(ep.method)}</span> <strong class="mono" style="font-size:15px">${esc(ep.path)}</strong></div>
+          ${f.file ? `<div class="mono" style="margin-bottom:6px">${sourceLinkHtml(f.file, 0, 'contracts.go')} · ${sourceLinkHtml(f.file.replace(/contracts\.go$/, 'feature.json'), 0, 'feature.json')}</div>` : ''}
+          <div class="subbar-group">
+            <span class="pill async">${esc(f.name)}</span>
+            <span class="pill">${esc(f.kind)}${f.work ? ' · ' + esc(f.work) : ''}</span>
+            <span class="pill">${esc(f.scope)}</span>
+            ${f.isolation ? `<span class="pill write">${esc(f.isolation)}</span>` : ''}
+            ${f.guard ? `<span class="pill guard">Guards ${esc(f.guard.row)}</span>` : ''}
+          </div>
+        </div>
+        <div class="subbar-group">
+          <button type="button" class="btn" id="oa-to-blast">Blast-Radius →</button>
+          <button type="button" class="btn active" id="oa-to-trace">Simulate Trace →</button>
+        </div>
+      </div>
+      ${touchedTables.length ? `<div style="margin-bottom:14px"><span class="mono" style="font-size:10.5px;color:var(--muted)">TABLES TOUCHED: </span>${touchedTables.map(e => `<button type="button" class="entity-chip" data-ot="${esc(e.to)}">${esc(tableById.get(e.to)?.name || e.to)} (${esc((e.ops || [e.kind]).join(','))})</button>`).join(' ')}</div>` : ''}
+      ${(ep.params || []).length ? `<h4 class="mono" style="margin:12px 0 6px;font-size:11px;color:var(--muted)">PARAMETERS</h4>
+        <table class="data-tbl"><thead><tr><th>Name</th><th>In</th><th>Required</th><th>Type</th></tr></thead>
+        <tbody>${ep.params.map(p => `<tr><td class="mono"><strong>${esc(p.name)}</strong></td><td class="mono">${esc(p.in)}</td><td>${p.required ? '<span class="pill write">REQ</span>' : 'opt'}</td><td class="mono">${esc(p.schema?.type || 'string')}</td></tr>`).join('')}</tbody></table>` : ''}
+      ${ep.req ? `<h4 class="mono" style="margin:14px 0 6px;font-size:11px;color:var(--muted)">REQUEST BODY (${esc(ep.reqMedia || 'application/json')})</h4><div class="schema-tree" style="padding:10px;border:1px solid var(--rule);background:var(--raised)">${renderSchemaTree(ep.req, 'Input')}</div>` : ''}
+      <h4 class="mono" style="margin:14px 0 6px;font-size:11px;color:var(--muted)">RESPONSE ${ep.status || 200} (${esc(ep.respMedia || 'application/json')})</h4>
+      <div class="schema-tree" style="padding:10px;border:1px solid var(--rule);background:var(--raised)">${ep.res ? renderSchemaTree(ep.res, 'Output') : '<span class="muted">Empty / Status Envelope</span>'}</div>
+      <div style="margin-top:12px;font:11px var(--mono);color:var(--muted)">CONTRACT ERROR CODES: ${(ep.errors || [400,401,403,404,409,422,500,503]).map(c => `<span class="pill">${c}</span>`).join(' ')}</div>`;
+
+    document.getElementById('oa-to-blast').addEventListener('click', () => focusNode(f.id));
+    document.getElementById('oa-to-trace').addEventListener('click', () => { state.traceFeatId = f.id; setLens('trace'); });
+    det.querySelectorAll('[data-ot]').forEach(b => b.addEventListener('click', () => { state.schemaId = b.dataset.ot; setLens('schema'); }));
+
+    const sampleBody = ep.req ? JSON.stringify(synthExample(ep.req), null, 2) : null;
+    const sampleUrl = 'http://localhost:8080' + ep.path.replace(/\{([^}]+)\}/g, (_, p) => p === 'brand' || p === 'city' ? 'lisbon' : 'demo-1');
+    const hdrs = [`-H "Authorization: Bearer $TOKEN"`];
+    if (f.work === 'apply') hdrs.push(`-H 'If-Match: "1"'`);
+    if ((f.invariants || []).includes('idempotent')) hdrs.push(`-H "Idempotency-Key: req-001"`);
+    if (sampleBody) hdrs.push(`-H "Content-Type: application/json"`);
+    const curl = `curl -X ${ep.method} "${sampleUrl}" \\\n  ${hdrs.join(' \\\n  ')}${sampleBody ? ` \\\n  -d '${sampleBody.replace(/\n/g, ' ')}'` : ''}`;
+    const tsCode = `// Generated from mtc OpenAPI 3.1 contract (${f.name})\nconst res = await fetch("${sampleUrl}", {\n  method: "${ep.method}",\n  headers: {\n    "Authorization": \`Bearer \${token}\`,${f.work === 'apply' ? '\n    "If-Match": \'"1"\',' : ''}${(f.invariants || []).includes('idempotent') ? '\n    "Idempotency-Key": crypto.randomUUID(),' : ''}${sampleBody ? '\n    "Content-Type": "application/json",' : ''}\n  },${sampleBody ? `\n  body: JSON.stringify(${sampleBody}),` : ''}\n});\nif (!res.ok) throw new Error(\`HTTP \${res.status}\`);\nconst data = await res.json();`;
+
+    wb.innerHTML = `
+      <h4 class="mono" style="margin:0 0 8px;font-size:11px;color:var(--muted)">CURL</h4>
+      <pre class="code-pre" style="margin-bottom:14px">${esc(curl)}</pre>
+      <h4 class="mono" style="margin:0 0 8px;font-size:11px;color:var(--muted)">TYPESCRIPT FETCH</h4>
+      <pre class="code-pre" style="margin-bottom:14px">${esc(tsCode)}</pre>
+      ${ep.res ? `<h4 class="mono" style="margin:0 0 8px;font-size:11px;color:var(--muted)">EXAMPLE RESPONSE</h4><pre class="code-pre">${esc(JSON.stringify(synthExample(ep.res), null, 2))}</pre>` : ''}`;
+  }
+
+  // ---- LENS 5: Request-to-Row & OTel Span Waterfall Visualizer ----
+  const traceSelFeat = document.getElementById('trace-feature');
+  const traceSelScen = document.getElementById('trace-scenario');
+  for (const f of DATA.features || []) {
+    const opt = document.createElement('option');
+    opt.value = f.id;
+    opt.textContent = `${f.name} (${f.kind}${f.work ? '/' + f.work : ''})`;
+    traceSelFeat.appendChild(opt);
+  }
+  traceSelFeat.addEventListener('change', () => { state.traceFeatId = traceSelFeat.value; state.traceStep = 0; state.traceImported = null; renderTrace(); });
+  traceSelScen.addEventListener('change', () => { state.traceScenario = traceSelScen.value; state.traceStep = 0; state.traceImported = null; renderTrace(); });
+  document.getElementById('trace-prev').addEventListener('click', () => { state.traceStep = Math.max(0, state.traceStep - 1); renderTrace(); });
+  document.getElementById('trace-next').addEventListener('click', () => { state.traceStep++; renderTrace(); });
+  document.getElementById('trace-play').addEventListener('click', () => {
+    if (state.playTimer) { clearInterval(state.playTimer); state.playTimer = null; document.getElementById('trace-play').textContent = '▶ Play'; return; }
+    document.getElementById('trace-play').textContent = '⏸ Pause';
+    state.traceStep = 0; renderTrace();
+    state.playTimer = setInterval(() => {
+      const plan = buildTracePlan();
+      if (state.traceStep >= plan.steps.length - 1) { clearInterval(state.playTimer); state.playTimer = null; document.getElementById('trace-play').textContent = '▶ Play'; return; }
+      state.traceStep++; renderTrace();
+    }, 650);
+  });
+
+  // Real OTLP / Jaeger JSON Trace Drop-In
+  document.getElementById('trace-import').addEventListener('click', () => document.getElementById('trace-file').click());
+  const tracePresets = document.getElementById('trace-presets');
+  for (const [index, trace] of (DATA.sampleTraces || []).entries()) {
+    const option = document.createElement('option');
+    option.value = index; option.textContent = trace.label; option.title = trace.summary || '';
+    tracePresets.appendChild(option);
+  }
+  tracePresets.hidden = !(DATA.sampleTraces || []).length;
+  tracePresets.addEventListener('change', () => {
+    if (tracePresets.value === '') return;
+    const trace = DATA.sampleTraces[Number(tracePresets.value)];
+    importTrace(trace.otlp, trace.label);
+    tracePresets.value = '';
+  });
+  document.getElementById('trace-file').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      importTrace(JSON.parse(await file.text()), file.name);
+    } catch (err) { alert('Could not parse OTLP/Jaeger JSON: ' + err.message); }
+  });
+
+  function importTrace(raw, name) {
+      const spans = [];
+      if (Array.isArray(raw.resourceSpans)) {
+        for (const rs of raw.resourceSpans) for (const ss of rs.scopeSpans || []) for (const sp of ss.spans || []) {
+          const s = Number(sp.startTimeUnixNano || 0) / 1e6, en = Number(sp.endTimeUnixNano || 0) / 1e6;
+          spans.push({ name: sp.name, start: s, dur: Math.max(0.1, en - s), err: sp.status?.code === 2, attrs: Object.fromEntries((sp.attributes || []).map(a => [a.key, a.value?.stringValue ?? a.value?.intValue ?? a.value?.boolValue ?? ''])) });
+        }
+      } else if (Array.isArray(raw.data) && raw.data[0]?.spans) {
+        for (const sp of raw.data[0].spans) {
+          spans.push({ name: sp.operationName, start: sp.startTime / 1000, dur: Math.max(0.1, sp.duration / 1000), err: false, attrs: Object.fromEntries((sp.tags || []).map(t => [t.key, t.value])) });
+        }
+      }
+      if (spans.length) {
+        const minS = Math.min(...spans.map(x => x.start));
+        spans.forEach(x => { x.start -= minS; });
+        state.traceImported = { file: name, spans };
+        renderTrace();
+      }
+  }
+
+  function buildTracePlan() {
+    const f = featById.get(state.traceFeatId) || (DATA.features || [])[0];
+    if (!f) return { steps: [], metrics: {} };
+    const scen = state.traceScenario;
+    const ep = f.endpoints?.[0];
+    const tables = (outEdges.get(f.id) || []).filter(e => e.kind === 'table' || e.kind === 'guard');
+    const svcs = (outEdges.get(f.id) || []).filter(e => e.kind === 'service');
+    const pubs = (outEdges.get(f.id) || []).filter(e => e.kind === 'publish');
+    const route = ep ? `${ep.method} ${ep.path}` : f.name;
+    const iso = f.isolation || 'read_committed';
+    const steps = [];
+    const metrics = { 'unit_runs_total': 1 };
+
+    // Lane 0: Edge/Auth
+    steps.push({ lane: 0, title: `HTTP Ingress & traceparent`, detail: `${route} · Auth: ${f.auth || 'bearer'} · Scope: ${f.scope}`, span: `mtc.http ${f.name}`, start: 0, dur: 14, kind: 'http', attrs: { 'http.route': route, 'mtc.feature': f.name, 'mtc.scope': f.scope } });
+    steps.push({ lane: 0, title: `Validate & Authorize`, detail: `Zero-reflection bind + Validate(Input) + Authorize()`, span: `mtc.validate ${f.name}`, start: 0.4, dur: 0.6, kind: 'http', attrs: { 'mtc.auth': f.auth || 'bearer' } });
+
+    // Lane 1: Outside-tx app.Services
+    let tCursor = 1.2;
+    for (const s of svcs.slice(0, 2)) {
+      const sn = nodes.get(s.to)?.label || s.to;
+      const failHere = scen === 'undo503';
+      steps.push({ lane: 1, title: `app.Services.${sn}`, detail: failHere ? `503 ErrUnavailable → breaker recorded` : `Outside-tx ogen call (zero DB lock held)`, span: `mtc.service.${sn}`, start: tCursor, dur: 4.5, kind: failHere ? 'err' : 'ext', err: failHere, attrs: { 'mtc.service': sn, 'mtc.outside_tx': true } });
+      tCursor += 4.7;
+      metrics['outside_calls_total'] = (metrics['outside_calls_total'] || 0) + 1;
+      if (failHere) break;
+    }
+    if (!svcs.length && scen === 'undo503') {
+      steps.push({ lane: 1, title: `Saga Step / Prepare`, detail: `Downstream 503 failure injected outside tx`, span: `mtc.saga.step external`, start: tCursor, dur: 3.8, kind: 'err', err: true, attrs: { 'mtc.outside_tx': true, 'error': 'ErrUnavailable' } });
+      tCursor += 4.0;
+    }
+
+    // Lane 2: Forced-RLS PG 17 Tx
+    if (scen !== 'undo503' || f.kind === 'saga') {
+      steps.push({ lane: 2, title: `BEGIN ${iso.toUpperCase()} + FORCE RLS`, detail: `SET LOCAL app.tenant = $tenant (non-BYPASSRLS role)`, span: `mtc.tx ${f.name}`, start: tCursor, dur: 5.5, kind: (scen === 'rls404' || scen === 'guard409' || scen === 'stale412') ? 'err' : 'tx', err: (scen === 'guard409' || scen === 'stale412'), attrs: { 'db.system': 'postgresql', 'mtc.tx.isolation': iso, 'mtc.rls.forced': true } });
+      tCursor += 0.8;
+      if (scen === 'rls404') {
+        steps.push({ lane: 2, title: `PG 17 FORCE RLS Filter`, detail: `Cross-tenant row invisible → 0 rows → HTTP 404 (no existence leak)`, span: `mtc.sql.rls_filter`, start: tCursor, dur: 1.5, kind: 'err', err: true, attrs: { 'mtc.rls.filtered': true, 'http.response.status_code': 404 } });
+        metrics['mtc_db_rls_filtered_total'] = 1;
+      } else if (scen === 'guard409') {
+        const gt = tables[0] ? (tableById.get(tables[0].to)?.name || 'guarded_row') : 'plans';
+        steps.push({ lane: 2, title: `enforce_guarded_columns → SC409`, detail: `Open flow guards ${gt} → ROLLBACK → HTTP 409 ErrGuarded`, span: `mtc.flow.guard ${gt}`, start: tCursor, dur: 1.8, kind: 'err', err: true, attrs: { 'db.sql.table': gt, 'error': 'platform.ErrGuarded', 'http.response.status_code': 409 } });
+        metrics['flow_guard_conflicts_total'] = 1;
+      } else if (scen === 'stale412') {
+        steps.push({ lane: 2, title: `If-Match Version Check`, detail: `Expected version != stored version → ROLLBACK → HTTP 412`, span: `mtc.occ.version_check`, start: tCursor, dur: 1.4, kind: 'err', err: true, attrs: { 'http.response.status_code': 412, 'error': 'ErrStale' } });
+      } else {
+        for (const te of tables.slice(0, 3)) {
+          const tn = tableById.get(te.to)?.name || te.to;
+          steps.push({ lane: 2, title: `tables.${tn} (${(te.ops || [te.kind]).join(',')})`, detail: `Scoped inside factory.Env (no app.Services in type)`, span: `mtc.sql ${tn}`, start: tCursor, dur: 1.2, kind: 'tx', attrs: { 'db.sql.table': tn, 'mtc.ops': (te.ops || [te.kind]).join(',') } });
+          tCursor += 1.3;
+        }
+        steps.push({ lane: 2, title: `COMMIT + Stage Outbox/Audit`, detail: `Domain rows + outbox_deliveries + River job commit atomically`, span: `mtc.tx.commit`, start: tCursor, dur: 0.9, kind: 'tx', attrs: { 'mtc.atomic_outbox': pubs.length > 0 } });
+        tCursor += 1.1;
+      }
+    }
+
+    // Lane 3: Post-Tx / River / Saga Undo / Kill -9 Recovery
+    if (scen === 'undo503') {
+      const stepNames = (f.sagaSteps && f.sagaSteps.length) ? [...f.sagaSteps].reverse() : ['sync-external'];
+      for (const sn of stepNames) {
+        steps.push({ lane: 3, title: `Undo* ${sn} (Reverse Order)`, detail: `Compensating call outside tx with deterministic step key`, span: `mtc.saga.undo ${sn}`, start: tCursor, dur: 3.0, kind: 'undo', attrs: { 'mtc.saga.undo': true, 'mtc.saga.step': sn } });
+        tCursor += 3.2;
+      }
+      metrics['mtc_saga_compensations_total'] = stepNames.length;
+    } else if (scen === 'kill9') {
+      steps.push({ lane: 3, title: `⚡ SIGKILL After PG Commit`, detail: `Worker PID killed before HTTP reply / sink delivery; River row survives in PG 17`, span: `mtc.crash.sigkill`, start: tCursor, dur: 0.5, kind: 'err', err: true, attrs: { 'mtc.crash': 'SIGKILL' } });
+      tCursor += 0.8;
+      steps.push({ lane: 3, title: `River Recovery + Idempotent Relay`, detail: `New PID claims job via SKIP LOCKED; replays identical Idempotency-Key`, span: `mtc.outbox.relay recovered`, start: tCursor, dur: 3.2, kind: 'http', attrs: { 'mtc.recovered': true, 'mtc.idempotent_key': 'eventID+sink' } });
+      metrics['mtc_outbox_relayed_total'] = 1;
+    } else if (scen === 'happy') {
+      if (pubs.length) {
+        for (const pe of pubs.slice(0, 2)) {
+          const tn = nodes.get(pe.to)?.label || pe.to;
+          steps.push({ lane: 3, title: `River Relay → ${tn}`, detail: `Outside-tx sink delivery with Idempotency-Key & circuit breaker`, span: `mtc.outbox.relay ${tn}`, start: tCursor, dur: 2.6, kind: 'http', attrs: { 'mtc.topic': tn, 'mtc.idempotent_key': 'eventID+sink' } });
+          tCursor += 2.8;
+        }
+        metrics['mtc_outbox_relayed_total'] = pubs.length;
+      } else {
+        steps.push({ lane: 3, title: `HTTP ${ep?.status || 200} + Structured Log`, detail: `Zero-reflection Reply + X-Trace-Id header + OTel duration recorded`, span: `mtc.http.reply`, start: tCursor, dur: 0.4, kind: 'http', attrs: { 'http.response.status_code': ep?.status || 200 } });
+      }
+    }
+    return { steps, metrics };
+  }
+
+  function renderTrace() {
+    traceSelFeat.value = state.traceFeatId;
+    traceSelScen.value = state.traceScenario;
+    const plan = buildTracePlan();
+    if (state.traceStep >= plan.steps.length) state.traceStep = Math.max(0, plan.steps.length - 1);
+
+    const laneMeta = [
+      { idx: 0, title: '1 · EDGE / AUTH / VALIDATE', cls: '' },
+      { idx: 1, title: '2 · OUTSIDE-TX (app.Services)', cls: '' },
+      { idx: 2, title: '3 · PG 17 TX (factory.Env · RLS)', cls: 'lane-tx' },
+      { idx: 3, title: '4 · POST-TX / RIVER / UNDO*', cls: '' },
+    ];
+    document.getElementById('trace-swimlanes').innerHTML = laneMeta.map(lm => {
+      const items = plan.steps.map((s, i) => ({ s, i })).filter(x => x.s.lane === lm.idx);
+      return `<div class="lane ${lm.cls}">
+        <div class="lane-head">${lm.title}</div>
+        <div class="lane-steps">${items.map(({ s, i }) => {
+          const stCls = i < state.traceStep ? 'done' : i === state.traceStep ? 'current' : 'future';
+          return `<div class="sim-step ${stCls}${s.err ? ' err' : ''}" data-step="${i}"><strong>${esc(s.title)}</strong><span>${esc(s.detail)}</span></div>`;
+        }).join('') || '<div class="muted" style="font-size:11px;padding:6px">None for this feature</div>'}</div>
+      </div>`;
+    }).join('');
+    document.querySelectorAll('[data-step]').forEach(el => el.addEventListener('click', () => { state.traceStep = Number(el.dataset.step); renderTrace(); }));
+
+    const wfEl = document.getElementById('trace-waterfall');
+    const spans = state.traceImported ? state.traceImported.spans : plan.steps.map((s, i) => ({ name: s.span, start: s.start, dur: s.dur, err: s.err, kind: s.kind, idx: i, attrs: s.attrs }));
+    const totalMs = Math.max(1, ...spans.map(s => s.start + s.dur));
+    wfEl.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <strong class="mono" style="font-size:11px;color:var(--muted)">${state.traceImported ? `IMPORTED TRACE: ${esc(state.traceImported.file)} (${spans.length} spans)` : 'OTEL SPAN WATERFALL (traceparent → mtc.http → mtc.tx → relay)'}</strong>
+        <span class="mono" style="font-size:11px;color:var(--muted)">total ${totalMs.toFixed(1)} ms</span>
+      </div>
+      ${spans.map((sp, i) => {
+        const left = (sp.start / totalMs) * 100;
+        const width = Math.max(2, (sp.dur / totalMs) * 100);
+        const barCls = sp.err ? 'bar-err' : sp.kind === 'tx' ? 'bar-tx' : sp.kind === 'ext' ? 'bar-ext' : sp.kind === 'undo' ? 'bar-undo' : '';
+        return `<div class="wf-row${!state.traceImported && i === state.traceStep ? ' active' : ''}" data-wf="${i}">
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(sp.name)}</span>
+          <div class="wf-track"><div class="wf-bar ${barCls}" style="left:${left.toFixed(1)}%;width:${width.toFixed(1)}%"></div></div>
+          <span style="text-align:right;color:var(--muted)">${sp.dur.toFixed(1)}ms</span>
+        </div>`;
+      }).join('')}`;
+    wfEl.querySelectorAll('[data-wf]').forEach(r => r.addEventListener('click', () => {
+      if (!state.traceImported) { state.traceStep = Number(r.dataset.wf); renderTrace(); }
+    }));
+
+    const activeSpan = spans[Math.min(state.traceStep, spans.length - 1)];
+    const mEl = document.getElementById('trace-metrics');
+    mEl.innerHTML = `
+      <h4 class="mono" style="margin:0 0 8px;font-size:11px;color:var(--muted)">SELECTED SPAN ATTRIBUTES</h4>
+      <table class="data-tbl" style="margin-bottom:14px"><tbody>${Object.entries(activeSpan?.attrs || {}).map(([k, v]) => `<tr><td class="mono" style="color:var(--muted)">${esc(k)}</td><td class="mono">${esc(v)}</td></tr>`).join('') || '<tr><td class="muted">No attributes</td></tr>'}</tbody></table>
+      <h4 class="mono" style="margin:0 0 8px;font-size:11px;color:var(--muted)">OTEL METRIC DELTAS (SCENARIO)</h4>
+      <table class="data-tbl"><tbody>${Object.entries(plan.metrics).map(([k, v]) => `<tr><td class="mono">${esc(k)}</td><td class="mono" style="text-align:right;font-weight:700">+${v}</td></tr>`).join('')}</tbody></table>`;
+  }
+
+  // ---- Command Palette (⌘K / /) ----
+  const palDialog = document.getElementById('palette-dialog');
+  const palInput = document.getElementById('pal-input');
+  const palList = document.getElementById('pal-list');
+  const searchIdx = [];
+  for (const t of DATA.tables || []) {
+    searchIdx.push({ id: t.id, kind: 't', badge: 'TABLE', label: t.name, sub: `${t.scope}${t.rls ? ' · RLS' : ''} · heat ${t.heat || 0}`, hay: t.name.toLowerCase(), tags: `${t.rls ? 'rls' : 'rls-off'} ${t.postgis ? 'postgis' : ''} ${t.guarded?.length ? 'guarded' : ''} ${t.scope}` });
+    for (const c of t.columns || []) {
+      searchIdx.push({ id: t.id, kind: 'c', badge: c.guarded ? 'GUARD COL' : 'COLUMN', label: `${t.name}.${c.name}`, sub: c.type, hay: `${t.name}.${c.name}`.toLowerCase(), tags: c.guarded ? 'guarded' : '' });
+    }
+  }
+  for (const f of DATA.features || []) {
+    const ep = f.endpoints?.[0];
+    searchIdx.push({ id: f.id, kind: 'e', badge: f.kind.toUpperCase(), label: f.name, sub: ep ? `${ep.method} ${ep.path}` : f.scope, hay: `${f.name} ${ep ? ep.path : ''}`.toLowerCase(), tags: `${f.isolation || ''} ${(f.invariants || []).join(' ')} ${f.scope}` });
+  }
+  for (const e of DATA.topics || []) searchIdx.push({ id: e.id, kind: 'k', badge: 'TOPIC', label: e.name, sub: e.internal ? 'internal' : 'outbox', hay: e.name.toLowerCase(), tags: '' });
+  for (const k of DATA.sinks || []) searchIdx.push({ id: k.id, kind: 'k', badge: 'SINK', label: k.name, sub: `${k.type} (${k.handle})`, hay: k.name.toLowerCase(), tags: '' });
+  for (const s of DATA.services || []) searchIdx.push({ id: s.id, kind: 's', badge: 'SERVICE', label: s.name, sub: s.protocol, hay: s.name.toLowerCase(), tags: 'outside-tx' });
+
+  let palMatches = [], palCur = 0;
+  function renderPalette() {
+    let raw = palInput.value.trim().toLowerCase();
+    let facet = null;
+    if (/^[tecgksx]:/.test(raw)) { facet = raw[0]; raw = raw.slice(2).trim(); }
+    palMatches = searchIdx.filter(it => {
+      if (facet === 'g' && !it.tags.includes('guarded')) return false;
+      else if (facet === 'x' && !it.tags.includes(raw || 'serializable')) return false;
+      else if (facet && facet !== 'g' && facet !== 'x' && it.kind !== facet) return false;
+      if (!raw || facet === 'x') return true;
+      return it.hay.includes(raw) || it.tags.includes(raw);
+    }).slice(0, 40);
+    if (palCur >= palMatches.length) palCur = 0;
+    palList.innerHTML = palMatches.map((m, i) => `<div class="pal-row${i === palCur ? ' active' : ''}" data-pi="${i}">
+      <span><span class="pill">${esc(m.badge)}</span> <strong>${esc(m.label)}</strong></span>
+      <span style="color:var(--muted);font-size:11px">${esc(m.sub)}</span>
+    </div>`).join('') || '<div class="pal-row muted">No matches</div>';
+    palList.querySelectorAll('[data-pi]').forEach(el => el.addEventListener('click', () => openPal(Number(el.dataset.pi))));
+  }
+  function openPal(idx) {
+    const m = palMatches[idx];
+    if (!m) return;
+    palDialog.close();
+    if (m.kind === 'c') { state.schemaId = m.id; setLens('schema'); }
+    else focusNode(m.id);
+  }
+  document.getElementById('btn-palette').addEventListener('click', () => { palDialog.showModal(); palInput.value = ''; renderPalette(); palInput.focus(); });
+  document.getElementById('pal-close').addEventListener('click', () => palDialog.close());
+  palInput.addEventListener('input', () => { palCur = 0; renderPalette(); });
+  palInput.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); palCur = Math.min(palMatches.length - 1, palCur + 1); renderPalette(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); palCur = Math.max(0, palCur - 1); renderPalette(); }
+    else if (e.key === 'Enter') { e.preventDefault(); openPal(palCur); }
+  });
+
+  // ---- Zero-Server Architecture Snapshot Diff ----
+  const diffDialog = document.getElementById('diff-dialog');
+  document.getElementById('btn-diff').addEventListener('click', () => diffDialog.showModal());
+  document.getElementById('diff-close').addEventListener('click', () => diffDialog.close());
+  document.getElementById('diff-file').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const txt = await file.text();
+      let prev;
+      if (file.name.endsWith('.json')) prev = JSON.parse(txt);
+      else {
+        const m = txt.match(/<script[^>]*id="mtc-anatomy-data"[^>]*>([\s\S]*?)<\/script>/);
+        if (!m) throw new Error('No mtc-anatomy-data payload found in HTML file');
+        prev = JSON.parse(m[1]);
+      }
+      const diffBy = (curArr, prevArr, keyFn) => {
+        const pm = new Map((prevArr || []).map(x => [keyFn(x), x.fingerprint || JSON.stringify(x)]));
+        const cm = new Map((curArr || []).map(x => [keyFn(x), x.fingerprint || JSON.stringify(x)]));
+        const added = [], removed = [], changed = [];
+        for (const [k, fp] of cm) { if (!pm.has(k)) added.push(k); else if (pm.get(k) !== fp) changed.push(k); }
+        for (const k of pm.keys()) if (!cm.has(k)) removed.push(k);
+        return { added, removed, changed };
+      };
+      const dt = diffBy(DATA.tables, prev.tables, x => x.name);
+      const df = diffBy(DATA.features, prev.features, x => x.name);
+      const de = diffBy(DATA.edges, prev.edges, x => `${x.from}→${x.to}:${x.kind}`);
+      const renderGrp = (label, d) => `<div style="margin-bottom:12px">
+        <strong class="mono">${label}:</strong> <span class="pill ok">+${d.added.length}</span> <span class="pill guard">~${d.changed.length}</span> <span class="pill write">-${d.removed.length}</span>
+        ${(d.added.length + d.changed.length + d.removed.length) ? `<pre class="code-pre" style="margin-top:6px;max-height:140px">${esc([
+          ...d.added.map(x => '+ ' + x), ...d.changed.map(x => '~ ' + x), ...d.removed.map(x => '- ' + x)
+        ].join('\n'))}</pre>` : ''}
+      </div>`;
+      document.getElementById('diff-results').innerHTML = `
+        <div class="mono" style="font-size:11px;color:var(--muted);margin-bottom:10px">Comparing baseline #${esc((prev.fingerprint || '').slice(0, 8))} → current #${esc((DATA.fingerprint || '').slice(0, 8))}</div>
+        ${renderGrp('Tables', dt)}${renderGrp('Features', df)}${renderGrp('Edges', de)}`;
+    } catch (err) {
+      document.getElementById('diff-results').innerHTML = `<div class="pill write">Error: ${esc(err.message)}</div>`;
+    }
+  });
+
+  // ---- Global Hotkeys ----
+  window.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); document.getElementById('btn-palette').click(); return; }
+    if (e.target.matches('input,textarea,select')) return;
+    if (e.key === '/') { e.preventDefault(); document.getElementById('btn-palette').click(); }
+    else if (e.key === '1') setLens('blast');
+    else if (e.key === '2') setLens('schema');
+    else if (e.key === '3') setLens('contention');
+    else if (e.key === '4') setLens('openapi');
+    else if (e.key === '5') setLens('trace');
+    else if (e.key === '0' && state.lens === 'blast') { if (state.l1Mode === 'dag') fitDAG(); else if (glRenderer) glRenderer.reset(); }
+  });
+
+  // ---- Boot ----
+  glRenderer = createConstellationRenderer();
+})();
+</script>
+</body>
+</html>

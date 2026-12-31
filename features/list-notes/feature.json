@@ -1,0 +1,13 @@
+{
+  "route": "GET /notes",
+  "permission": "read",
+  "work": "list",
+  "list": {
+    "row": "notes",
+    "sorts": {"id": ["id"]},
+    "sort": "id",
+    "size": 50,
+    "max": 200,
+    "count": true
+  }
+}

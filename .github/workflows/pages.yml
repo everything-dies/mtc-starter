@@ -1,0 +1,54 @@
+name: Deploy Anatomy X-Ray to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GOWORK: 'off'
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: Stage Pages bundle
+        run: |
+          go mod download
+          mkdir -p _site
+          go tool mtc anatomy --repo https://github.com/everything-dies/mtc-starter/blob/main > _site/index.html
+          diff -u anatomy.html _site/index.html
+          go tool mtc anatomy json --repo https://github.com/everything-dies/mtc-starter/blob/main > _site/anatomy.json
+          cp openapi.json _site/openapi.json
+          cp client.ts _site/client.ts
+          cp topology.mmd _site/topology.mmd
+          touch _site/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

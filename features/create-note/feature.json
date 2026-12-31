@@ -1,0 +1,6 @@
+{
+  "route": "POST /notes",
+  "permission": "write",
+  "status": 201,
+  "audit": false
+}

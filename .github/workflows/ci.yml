@@ -1,0 +1,52 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      GOWORK: 'off'
+      GOTOOLCHAIN: local
+      STORETEST_DATABASE_URL: postgres://postgres@127.0.0.1:5432/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: Populate module cache and verify go.mod tidiness
+        run: |
+          go mod download
+          go mod tidy -diff
+      - name: Architecture audit, migration lint & zero-drift artifact check
+        run: |
+          go tool mtc check --fail-on ERROR
+          go tool mtc export openapi > /tmp/openapi.check.json
+          diff -u openapi.json /tmp/openapi.check.json
+          go tool mtc export ts-client > /tmp/client.check.ts
+          diff -u client.ts /tmp/client.check.ts
+          go tool mtc export graph > /tmp/topology.check.mmd
+          diff -u topology.mmd /tmp/topology.check.mmd
+          go tool mtc anatomy --repo https://github.com/everything-dies/mtc-starter/blob/main > /tmp/anatomy.check.html
+          diff -u anatomy.html /tmp/anatomy.check.html
+      - run: ./verify.sh
+      - run: ./lint.sh

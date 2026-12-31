@@ -1,0 +1,5 @@
+{
+  "route": "GET /notes/{id}",
+  "permission": "read",
+  "audit": false
+}
