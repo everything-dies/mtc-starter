@@ -1,0 +1,16 @@
+cmd/host/standalone.go
+  h_c82b19fdcb9818 160
+cmd/host/standalone_test.go
+  h_c82b19fdcb9818 11,23-24,35-38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "846e403bdd9e50c92772df5c5e8360a4d55b3700",
+  "prompts": {},
+  "humans": {
+    "h_c82b19fdcb9818": {
+      "author": "Fernando Camargo <camargodelbuono@gmail.com>"
+    }
+  }
+}
