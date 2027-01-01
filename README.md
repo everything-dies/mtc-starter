@@ -1,6 +1,6 @@
 # mtc-starter
 
-[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/UImH2J)
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/mtc-starter)
 
 **[Live Interactive Anatomy X-Ray](https://everything-dies.github.io/mtc-starter/) · [OpenAPI 3.1](https://everything-dies.github.io/mtc-starter/openapi.json) · [TypeScript Client](https://everything-dies.github.io/mtc-starter/client.ts) · [mtc Architecture Guide](https://mtc.everything-dies.org/)**
 
