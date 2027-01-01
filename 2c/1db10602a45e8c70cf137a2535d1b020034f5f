@@ -1,0 +1,19 @@
+cmd/migrate/main.go
+  s_e4ac1cecede236::t_6a0f9633c43d51 65-68,102-129
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "2c1db10602a45e8c70cf137a2535d1b020034f5f",
+  "prompts": {},
+  "sessions": {
+    "s_e4ac1cecede236": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "070006df-29e4-4828-b1a8-566234e43f21",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Fernando Camargo <camargodelbuono@gmail.com>"
+    }
+  }
+}
