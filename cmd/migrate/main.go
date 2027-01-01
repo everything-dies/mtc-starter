@@ -62,6 +62,10 @@ func run() error {
 		return errors.New("migration database URL is required (set SC_MIGRATE_DATABASE_URL or SC_DATABASE_URL)")
 	}
 
+	if err := waitForPostgres(ctx, migrateURL, 30*time.Second); err != nil {
+		return fmt.Errorf("wait for postgres: %w", err)
+	}
+
 	if err := bootstrapRoles(ctx, migrateURL, strings.TrimSpace(os.Getenv("SC_APP_PASSWORD"))); err != nil {
 		return fmt.Errorf("database bootstrap: %w", err)
 	}
@@ -93,6 +97,34 @@ func envBool(key string) bool {
 
 func shouldSeedTenants() bool {
 	return envBool("MTC_STARTER_SEED_TENANTS") || envBool("MTC_STARTER_STANDALONE")
+}
+
+func waitForPostgres(ctx context.Context, databaseURL string, maxWait time.Duration) error {
+	deadline := time.Now().Add(maxWait)
+	var lastErr error
+	for {
+		pool, err := pgxpool.New(ctx, databaseURL)
+		if err == nil {
+			pingCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+			pingErr := pool.Ping(pingCtx)
+			cancel()
+			pool.Close()
+			if pingErr == nil {
+				return nil
+			}
+			lastErr = pingErr
+		} else {
+			lastErr = err
+		}
+		if time.Now().After(deadline) {
+			return lastErr
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Second):
+		}
+	}
 }
 
 func bootstrapRoles(ctx context.Context, databaseURL, appPassword string) error {
