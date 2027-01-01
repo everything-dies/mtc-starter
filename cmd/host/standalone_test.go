@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/everything-dies/mechanization-takes-command/platform/host"
 	"github.com/everything-dies/mechanization-takes-command/platform/jwtauth"
 )
 
@@ -19,7 +20,8 @@ func TestStandaloneRefusesProdEnvironment(t *testing.T) {
 }
 
 func TestStandaloneJWKSAndDevTokenVerifyWithMTC(t *testing.T) {
-	t.Setenv("SC_ENVIRONMENT", "demo")
+	t.Setenv("SC_ENVIRONMENT", "")
+	t.Setenv("SC_DATABASE_URL", "postgres://service_contracts_app:pass@localhost:5432/notes?sslmode=disable")
 	t.Setenv("SC_JWKS_URL", "")
 	t.Setenv("SC_JWT_ISSUER", "")
 	t.Setenv("SC_JWT_AUDIENCE", "")
@@ -29,6 +31,10 @@ func TestStandaloneJWKSAndDevTokenVerifyWithMTC(t *testing.T) {
 		t.Fatalf("startStandalone: %v", err)
 	}
 	t.Cleanup(func() { _ = rt.Close(context.Background()) })
+
+	if _, envErr := host.FromEnv(); envErr != nil {
+		t.Fatalf("host.FromEnv after startStandalone: %v", envErr)
+	}
 
 	handler := wrapPublicRoutes(http.NotFoundHandler(), rt)
 

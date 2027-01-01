@@ -157,7 +157,7 @@ func applyStandaloneDefaults(jwksURL string) error {
 		{"SC_LISTEN_ADDR", listenAddr},
 		{"SC_OPS_ADDR", ":9090"},
 		{"SC_REGION", "eu"},
-		{"SC_ENVIRONMENT", "demo"},
+		{"SC_ENVIRONMENT", "staging"},
 		{"SC_DRAIN_DELAY", "2s"},
 		{"SC_JOB_TIMEOUT", "30s"},
 		{"SC_SHUTDOWN_TIMEOUT", "10s"},
