@@ -4,7 +4,7 @@
 
 **[Live Interactive Anatomy X-Ray](https://everything-dies.github.io/mtc-starter/) · [OpenAPI 3.1](https://everything-dies.github.io/mtc-starter/openapi.json) · [TypeScript Client](https://everything-dies.github.io/mtc-starter/client.ts) · [mtc Architecture Guide](https://mtc.everything-dies.org/)**
 
-A minimal, production-ready Go + PostgreSQL 17 starter service built on **[Mechanization Takes Command (`mtc`)](https://mtc.everything-dies.org/)** (`v0.17.2`) with zero `replace` directives.
+A minimal, production-ready Go + PostgreSQL 17 starter service built on **[Mechanization Takes Command (`mtc`)](https://mtc.everything-dies.org/)** (`v0.18.0`) with zero `replace` directives.
 
 Click **Deploy on Railway** (provisions PostgreSQL 17 + PostGIS 3.5 + `mtc-starter` in one click with zero manual SQL) or **Use this template** on GitHub to get a working multi-tenant API with forced Row-Level Security (`FORCE ROW LEVEL SECURITY`), adaptive load shedding (`mtc-guard`), OpenTelemetry metrics/traces, generated OpenAPI 3.1 / TypeScript SDK / interactive System Anatomy X-Ray, and CI architecture gates wired from day one.
 

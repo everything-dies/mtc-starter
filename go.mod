@@ -3,7 +3,7 @@ module github.com/everything-dies/mtc-starter
 go 1.27.5
 
 require (
-	github.com/everything-dies/mechanization-takes-command v0.17.2
+	github.com/everything-dies/mechanization-takes-command v0.18.0
 	github.com/everything-dies/mtc-guard v0.1.1
 	github.com/jackc/pgx/v5 v5.13.0
 	go.opentelemetry.io/otel v1.48.0
