@@ -145,8 +145,8 @@ github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261014170222-9c4befd3c4
 github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261014170222-9c4befd3c419/go.mod h1:UZVGjwWu2QV8PkGSlXmqWiSgqCGZe16TgIu4jDl3T5w=
 github.com/envoyproxy/protoc-gen-validate v1.3.3 h1:MVQghNeW+LZcmXe7SY1V36Z+WFMDjpqGAGacLe2T0ds=
 github.com/envoyproxy/protoc-gen-validate v1.3.3/go.mod h1:TsndJ/ngyIdQRhMcVVGDDHINPLWB7C82oDArY51KfB0=
-github.com/everything-dies/mechanization-takes-command v0.18.0 h1:TSnQfVRt/kofJMxVyGjpITkA5IkPDKeP/6rS+vOkodo=
-github.com/everything-dies/mechanization-takes-command v0.18.0/go.mod h1:3u//OmJ3vuhD6sbl8WZT/FsRIM2tfJHfSCRVeA4qGUo=
+github.com/everything-dies/mechanization-takes-command v0.19.4 h1:1pBhOtzjHkg0ox2eMCoC6Eu2bPofvX/u80nXarel4sM=
+github.com/everything-dies/mechanization-takes-command v0.19.4/go.mod h1:3u//OmJ3vuhD6sbl8WZT/FsRIM2tfJHfSCRVeA4qGUo=
 github.com/everything-dies/mtc-guard v0.1.1 h1:m4xL+AlQMQGNhzDiQOtG2H53ntL7u7v3870EgfyYFL0=
 github.com/everything-dies/mtc-guard v0.1.1/go.mod h1:Tz3uORjkKpta5c5tg6zb6Ngh7hGht5mLxDDxp4J/cb8=
 github.com/failsafe-go/failsafe-go v0.9.8 h1:NzahTEc+vg6FqCJV0Sy9mgwcaCemB81c8iSHWTF/urU=

@@ -4,7 +4,7 @@
 
 **[Live Interactive Anatomy X-Ray](https://everything-dies.github.io/mtc-starter/) · [OpenAPI 3.1](https://everything-dies.github.io/mtc-starter/openapi.json) · [TypeScript Client](https://everything-dies.github.io/mtc-starter/client.ts) · [mtc Architecture Guide](https://mtc.everything-dies.org/)**
 
-A minimal, production-ready Go + PostgreSQL 17 starter service built on **[Mechanization Takes Command (`mtc`)](https://mtc.everything-dies.org/)** (`v0.18.0`) with zero `replace` directives.
+A minimal, production-ready Go + PostgreSQL 17 starter service built on **[Mechanization Takes Command (`mtc`)](https://mtc.everything-dies.org/)** (`v0.19.4`) with zero `replace` directives.
 
 Click **Deploy on Railway** (provisions PostgreSQL 17 + PostGIS 3.5 + `mtc-starter` in one click with zero manual SQL) or **Use this template** on GitHub to get a working multi-tenant API with forced Row-Level Security (`FORCE ROW LEVEL SECURITY`), adaptive load shedding (`mtc-guard`), OpenTelemetry metrics/traces, generated OpenAPI 3.1 / TypeScript SDK / interactive System Anatomy X-Ray, and CI architecture gates wired from day one.
 
@@ -15,8 +15,9 @@ Click **Deploy on Railway** (provisions PostgreSQL 17 + PostGIS 3.5 + `mtc-start
 - **Adaptive AIMD load shedding (`mtc-guard@v0.1.1`):** wired via `host.Settings.OnPool` (live `pgxpool.Stat()` saturation), `host.Settings.RegisterMetrics` (`mtc_guard_*` on `:9090/metrics`), and `host.Settings.WrapHandler`.
 - **Standard OTLP/HTTP trace export (`cmd/host/tracing.go`):** zero overhead when unset; activates automatically when `OTEL_EXPORTER_OTLP_ENDPOINT` or `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` is configured.
 - **Zero-manual-SQL PaaS bootstrap (`cmd/migrate/main.go`):** when `SC_APP_PASSWORD` is provided alongside `SC_MIGRATE_DATABASE_URL`, `/app/migrate` enables PostGIS, creates/updates the restricted `service_contracts_app` role (`NOSUPERUSER NOBYPASSRLS`), and applies all core and application migrations under one advisory lock.
-- **Zero-drift generated specs & CI gates:** [`openapi.json`](openapi.json), [`client.ts`](client.ts), [`topology.mmd`](topology.mmd), [`anatomy.html`](anatomy.html), [`.github/workflows/ci.yml`](.github/workflows/ci.yml), and [`.github/workflows/mtc-pr-gate.yml`](.github/workflows/mtc-pr-gate.yml).
-- **Coding-agent oracle ready:** [`AGENTS.md`](AGENTS.md) and [`.mcp.json`](.mcp.json) wired to `go tool mtc mcp`.
+- **Zero-drift generated specs & CI gates (including Gate 5 `mtc check` with AST `time.Sleep` hygiene + quantified receipt):** [`openapi.json`](openapi.json), [`client.ts`](client.ts), [`topology.mmd`](topology.mmd), [`anatomy.html`](anatomy.html), [`.github/workflows/ci.yml`](.github/workflows/ci.yml), and [`.github/workflows/mtc-pr-gate.yml`](.github/workflows/mtc-pr-gate.yml).
+- **Coding-agent oracle ready:** [`AGENTS.md`](AGENTS.md) and [`.mcp.json`](.mcp.json) wired to `go tool mtc mcp` (featuring the `mtc_workspace_snapshot` MCP blackboard) alongside `mtc init agent --detect`.
+- **12 official Circle 2 satellites** available via `go tool mtc add`.
 
 ## Try Multi-Tenant `FORCE ROW LEVEL SECURITY` in 30 Seconds
 
